@@ -1,5 +1,9 @@
 > **Independent downstream fork — licensing notice.** The upstream ProCraft material remains MIT OR Apache-2.0; see [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE), [NOTICE](NOTICE), and [ATTRIBUTION.md](ATTRIBUTION.md). Copyrightable fork-specific contributions marked as such are reserved under [LICENSE-FORK.md](LICENSE-FORK.md). Access to a public GitHub repository does not grant permission to transplant those protected contributions into upstream or other projects beyond the rights expressly granted by the rights holder, applicable law, and GitHub's Terms of Service. Independently implementing the same functionality is not restricted. This fork is not endorsed by the upstream project. See [AI-DISCLOSURE.md](AI-DISCLOSURE.md) for the disclosure requirements for external contributions and separately authorized downstream redistribution.
 
+## Found a bug?
+
+[Report a problem in this fork](https://github.com/Dezijer/procraft/issues/new?template=report-a-bug.yml). You don't need to know how to code or write a formal report. Tell us what went wrong, what you were doing, and what you expected if you can. Screenshots and screen recordings are especially helpful. Reports in your own language are welcome.
+
 <p align="center">
   <img src="assets/app-icon/procraft-1024.png" alt="ProCraft's app icon: a paintbrush in a warm-to-cool blend, in a black outline, on a black tile" width="128">
 </p>
