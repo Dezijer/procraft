@@ -1758,6 +1758,7 @@ impl Document {
             l.name = name.chars().take(256).collect();
             l.filter = Some(filter);
         }
+        self.fix_clips();
         id
     }
 
@@ -1945,6 +1946,7 @@ impl Document {
             let entry = self.layers.remove(at);
             self.layers.insert(unit.end - 1, entry);
             self.layer_mut(id)?.parent = Some(below);
+            self.fix_clips();
             return Some(below);
         }
         let group = self.blank(LayerKind::Group, "New group".to_owned(), self.group_of(id));
@@ -1955,6 +1957,7 @@ impl Document {
         lower.parent = Some(new);
         // now at the bottom of the group, it has nothing to clip to
         lower.clipped = false;
+        self.fix_clips();
         Some(new)
     }
 
@@ -2090,11 +2093,12 @@ impl Document {
 
     /// Unclips layers that no longer have a paint layer below them in their group.
     fn fix_clips(&mut self) {
-        let stray: Vec<LayerId> =
-            self.layers.iter().filter(|l| l.clipped && !self.can_clip(l.id)).map(|l| l.id).collect();
-        for id in stray {
-            if let Some(l) = self.layer_mut(id) {
-                l.clipped = false;
+        // Bottom first: an adjustment can support clipping above it only while it is
+        // itself clipped. Resolve each lower layer before testing the next one.
+        for i in 0..self.layers.len() {
+            let id = self.layers[i].id;
+            if self.layers[i].clipped && !self.can_clip(id) {
+                self.layers[i].clipped = false;
             }
         }
     }
@@ -2309,7 +2313,12 @@ impl Document {
         if on && !self.can_clip(id) {
             return false;
         }
-        self.layer_mut(id).map(|l| l.clipped = on).is_some()
+        let Some(layer) = self.layer_mut(id) else { return false };
+        layer.clipped = on;
+        if !on && layer.filter.is_some() {
+            self.fix_clips();
+        }
+        true
     }
 
     pub fn rename(&mut self, id: LayerId, name: &str) -> bool {
