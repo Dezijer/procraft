@@ -10,6 +10,6 @@
 
 ## AI-assisted contributions
 
-For external contributions to this downstream fork, disclose material generative-AI assistance, the provider/tool and exact model or version if known, and its role. Record unknown information honestly. Follow [AI-DISCLOSURE.md](AI-DISCLOSURE.md) and retain the disclosure when authorized to reuse designated downstream contributions.
+For external contributions to this downstream fork, disclose material generative-AI assistance, the provider/tool and exact model or version if known, and its role. Where possible, also list publicly shareable skills, reusable workflows, or toolkits used and their known versions. Do not disclose confidential instructions or private skill contents. Record unknown information honestly. Follow [AI-DISCLOSURE.md](AI-DISCLOSURE.md) and retain the disclosure when authorized to reuse designated downstream contributions.
 
 This guidance describes the repository's licensing boundaries; it is not a claim of exclusive ownership over ideas, behavior, or material not protected by copyright.
