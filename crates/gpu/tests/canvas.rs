@@ -7773,6 +7773,7 @@ fn wet_paint_keeps_a_stroke_of_stamps_a_display_frame_apart() {
 fn wet_keep_pigment_preserves_coverage_without_sampling_the_background() {
     let Some(gpu) = gpu() else { return };
     let _check = NoErrors(&gpu);
+    eprintln!("Wet Mix rendering on {:?}", gpu.adapter.get_info());
     let stroke = |keep: bool, painted_white: bool, lower_white: bool| {
         let mut doc = Document::new(128, 64);
         let mut canvas = Canvas::new(&gpu, &doc).unwrap();
@@ -7817,6 +7818,9 @@ fn wet_keep_pigment_preserves_coverage_without_sampling_the_background() {
     let white = stroke(true, true, false);
     let mixed = pixel(&white, 128, 40, 32);
     assert!(mixed[1] > 100, "actually painted white should still mix: {mixed:?}");
+    let carried = pixel(&white, 128, 60, 32);
+    eprintln!("legacy={old:?}, preserved={new:?}, mixed={mixed:?}, carried={carried:?}");
+    assert!(carried[1] > new[1], "the actual white pigment is picked up past the band: {carried:?}");
 }
 
 #[test]
