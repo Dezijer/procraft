@@ -1,0 +1,82 @@
+name: Publish Android preview 2026.12.28
+on:
+  push:
+    branches: [fork/integration-mobile-art]
+    paths: [.github/workflows/publish-android-preview.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-android-preview-20261228-1
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Dezijer/procraft' && github.ref == 'refs/heads/fork/integration-mobile-art'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: '52373636555'
+      EXPECTED_SHA: '8fe02ad08001d610aeee8148dee49684bea12075'
+      TAG: 'preview-20261228.1'
+    steps:
+      - name: Verify exact successful Android build
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 25); do
+            state="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json headSha,jobs)"
+            actual="$(jq -r .headSha <<<"$state")"
+            [ "$actual" = "$EXPECTED_SHA" ]
+            result="$(jq -r '.jobs[] | select(.name=="ARM64 Full and Pocket Release") | .conclusion' <<<"$state")"
+            if [ "$result" = success ]; then break; fi
+            if [ -n "$result" ] && [ "$result" != null ]; then
+              echo "Android build did not succeed: $result"
+              exit 1
+            fi
+            if [ "$attempt" = 25 ]; then echo "Android build still pending"; exit 1; fi
+            sleep 20
+          done
+      - name: Fetch and verify the two signed preview APK artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p pocket full release
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name ProCraft-Pocket-ARM64-Release-preview --dir pocket
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name ProCraft-Full-ARM64-Release-preview --dir full
+          cmp pocket/SHA256SUMS.txt full/SHA256SUMS.txt
+          cp pocket/ProCraft-Pocket-arm64-release-preview.apk full/ProCraft-Full-arm64-release-preview.apk pocket/SHA256SUMS.txt release/
+          (cd release && sha256sum -c SHA256SUMS.txt)
+      - name: Publish one GitHub prerelease
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing duplicate publication."
+            exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          ## New and improved
+          - Model-local X-axis symmetry for 3D painting and erasing, including Undo.
+          - Export and reuse imported brush shape and grain masks from the source library.
+          - Global hover-fill switch; optional one-finger panning in Pocket.
+          - Per-brush Preserve pigment setting in Wet Mix: empty pixels no longer dilute the carried paint when enabled.
+          - Lossless compression of bundled brush previews, reducing the preview archive by 16.6 MB.
+
+          ## Fixed
+          - Apply the off-canvas paint retention setting in Pocket.
+          - Restore the four-finger full-screen gesture and keep manual interface hiding independent of auto-hide.
+          - Keep the cursor outline visible even when the fill is smaller than a pixel.
+          - End the Gallery export progress indicator when a recoverable renderer failure occurs.
+          - Preserve source photo resolution up to 1024 px and handle transparency consistently in Full and Pocket.
+          - Apply the imported full-pressure brush-roundness setting.
+          - Preserve supported, inert unknown brush archive metadata during re-export.
+          - Preserve the aspect ratio of rectangular imported shape masks; existing square masks and grain rendering are unchanged.
+          - Prevent deletion of masks, multiple/stale selections, and failed layer selections from unintentionally clearing another layer.
+
+          ## Downloads and testing
+          - **Pocket**: phone-focused interface, ARM64.
+          - **Full**: tablet-focused interface, ARM64.
+          - This is a Release-mode preview with a test signing certificate. Export or back up artworks before changing signing certificates or uninstalling any existing installation.
+          - Selected engine, Vulkan renderer and JVM regression tests were run. A focused brush-library persistence check is being verified separately. Physical Android device testing is still pending.
+          NOTES
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$EXPECTED_SHA" --prerelease --title "ProCraft Android Preview 2026.12.28" --notes-file notes.md release/ProCraft-Pocket-arm64-release-preview.apk release/ProCraft-Full-arm64-release-preview.apk release/SHA256SUMS.txt
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,tagName,isPrerelease,assets
