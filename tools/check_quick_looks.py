@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: LicenseRef-Dezijer-Fork-Only
+# Fork-specific original verification code; see LICENSE-FORK.md.
 """Verify a packed stock Quick Look archive, optionally against its previous contents."""
 import argparse
 from pathlib import Path

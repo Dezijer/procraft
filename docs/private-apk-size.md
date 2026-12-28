@@ -1,4 +1,5 @@
-# Private Android size assessment
+<!-- SPDX-License-Identifier: LicenseRef-Dezijer-Fork-Only; see LICENSE-FORK.md for this original fork report. -->
+# Android size assessment
 
 Baseline: ProCraft commit `0c29d4d`. No preview is removed, resized, re-encoded, or painted again by this change.
 

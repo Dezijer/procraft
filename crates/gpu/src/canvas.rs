@@ -25775,6 +25775,7 @@ mod tests {
         assert_eq!(canvas.read_layer(&gpu, id).unwrap(), before);
     }
 
+    // Original fork regression below: LicenseRef-Dezijer-Fork-Only; see LICENSE-FORK.md.
     #[test]
     fn native_keep_pigment_is_opt_in_and_leaves_imported_body_settings_intact() {
         let mut brush = Brush::round_pen();

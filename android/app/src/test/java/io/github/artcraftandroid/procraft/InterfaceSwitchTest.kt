@@ -83,6 +83,7 @@ class InterfaceSwitchTest {
         assertEquals(file, androidx.core.content.IntentCompat.getParcelableExtra(j, Intent.EXTRA_STREAM, Uri::class.java))
     }
 
+    // Original fork regression below: LicenseRef-Dezijer-Fork-Only; see LICENSE-FORK.md.
     @Test
     fun pocket_remembers_one_finger_navigation_independently_of_3d_painting() {
         val initial = io.github.artcraftandroid.procraftpocket.PocketPrefs(context)

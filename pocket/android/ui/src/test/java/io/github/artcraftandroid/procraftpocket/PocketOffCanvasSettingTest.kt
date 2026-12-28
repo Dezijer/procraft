@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Dezijer-Fork-Only
+// Original fork regression test; see LICENSE-FORK.md.
 package io.github.artcraftandroid.procraftpocket
 
 import java.io.File

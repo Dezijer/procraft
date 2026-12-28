@@ -1118,6 +1118,8 @@ fn wet_walk_start(t: vec2<f32>) -> WetWalk {
     } else if (first.more.z == 2.0) {
         walk.carried = under + to_mix(first.paint) * (1.0 - under.a);
     }
+    // Native preserve-pigment (mode 2) additions here and in wet_walk_on: LicenseRef-Dezijer-Fork-Only,
+    // see LICENSE-FORK.md. Legacy and imported-brush paths remain upstream code.
     if (first.more.z == 2.0) {
         // Empty space contains no paint. Fill only the missing coverage with what the brush
         // already carries (initially its chosen colour), in the existing mix space.

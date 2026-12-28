@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-Dezijer-Fork-Only
+// Original fork test harness only; see LICENSE-FORK.md. The imported upstream zip.rs is unchanged.
 //! Standalone host test for the release ZIP reader and writer, without the GPU/Android build.
 //! See docs/private-apk-size.md for the temporary Cargo manifest and arguments.
 
