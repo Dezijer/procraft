@@ -76,7 +76,5 @@ class PocketSourceTest {
     @Test
     fun invertTurnsPaintAround() {
         assertArrayEquals(byteArrayOf(255.toByte(), 0, 127), invertGrey(byteArrayOf(0, 255.toByte(), 128.toByte())))
-        assertEquals("a size the core keeps whole", 0, SOURCE_SIDE and (SOURCE_SIDE - 1))
-        assertTrue(SOURCE_SIDE in 256..1024)
     }
 }

@@ -43,6 +43,7 @@ val sharedFromApp = listOf(
     "io/github/artcraftandroid/procraft/canvas/PenLean.kt",
     "io/github/artcraftandroid/procraft/canvas/ReferencePicture.kt",
     "io/github/artcraftandroid/procraft/canvas/Upright.kt",
+    "io/github/artcraftandroid/procraft/canvas/SourcePicture.kt",
     "io/github/artcraftandroid/procraft/canvas/VideoWriter.kt",
     "io/github/artcraftandroid/procraft/canvas/VideoFrames.kt",
     "io/github/artcraftandroid/procraft/canvas/Yuv.kt",

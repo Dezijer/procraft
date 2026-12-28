@@ -8326,21 +8326,6 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         io.github.artcraftandroid.procraft.core.studioLibraryImage(grain, index.toUInt(), true)
     }
 
-    /** [bitmap] fitted into the square on black, by its lightness (the shared core's). */
-    private fun sourceFrom(bitmap: Bitmap): ByteArray {
-        val (w, h) = bitmap.width to bitmap.height
-        // straight RGBA, as the core takes it
-        val argb = IntArray(w * h).also { bitmap.getPixels(it, 0, w, 0, 0, w, h) }
-        val rgba = ByteArray(w * h * 4)
-        for ((i, c) in argb.withIndex()) {
-            rgba[i * 4] = (c shr 16).toByte()
-            rgba[i * 4 + 1] = (c shr 8).toByte()
-            rgba[i * 4 + 2] = c.toByte()
-            rgba[i * 4 + 3] = (c ushr 24).toByte()
-        }
-        return io.github.artcraftandroid.procraft.core.sourceFromPicture(rgba, w.toUInt(), h.toUInt())
-    }
-
     /** A picture from elsewhere as a source image; none if it can't be read. */
     suspend fun decodeSource(uri: android.net.Uri): ByteArray? = sourceOrSay("importing a picture into a source editor") { decodedSource(uri) }
 
@@ -8359,22 +8344,12 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun decodedSource(uri: android.net.Uri): ByteArray? {
-        val bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                val resolver = getApplication<Application>().contentResolver
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                var sample = 1
-                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
-                resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
-                    ?.upright(pictureTurn { resolver.openInputStream(uri) })
-            }.getOrNull()
+        val source = withContext(Dispatchers.IO) {
+            val resolver = getApplication<Application>().contentResolver
+            brushSourcePicture(open = { resolver.openInputStream(uri) })
         }
-        if (bitmap == null) {
-            message = tr("This picture can't be opened.")
-            return null
-        }
-        return withContext(Dispatchers.Default) { sourceFrom(bitmap) }
+        if (source == null) message = tr("This picture can't be opened.")
+        return source
     }
 
     /** A picture on the clipboard as a source image; none if there isn't one. */

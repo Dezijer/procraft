@@ -1,6 +1,6 @@
 package io.github.artcraftandroid.procraftpocket
 
-import io.github.artcraftandroid.procraft.canvas.uprightPicture
+import io.github.artcraftandroid.procraft.canvas.brushSourcePicture
 import io.github.artcraftandroid.procraft.sources.UserBrushSources
 import io.github.artcraftandroid.procraft.sources.sourceActions
 import io.github.artcraftandroid.procraft.sources.sourceAttempt
@@ -96,9 +96,6 @@ object SourceSize {
     val PictureEnd = 16.7.dp
     val PictureCorner = 9.dp
 }
-
-/** The size of a picture a source is made from (a power of two the core keeps whole). */
-const val SOURCE_SIDE = 512
 
 /** The pressure curve: drag a node, touch elsewhere to add one, tap a node to take it away (the ends stay). */
 @Composable
@@ -205,20 +202,6 @@ fun greyPicture(grey: ByteArray): ImageBitmap? {
 /** [grey] the other way round: black paints, white doesn't. */
 fun invertGrey(grey: ByteArray): ByteArray = ByteArray(grey.size) { i -> (255 - (grey[i].toInt() and 0xFF)).toByte() }
 
-/** A picture as a source: its middle square at [side] × [side], by lightness (white paints). */
-fun greyFrom(bitmap: Bitmap, side: Int = SOURCE_SIDE): ByteArray {
-    val s = minOf(bitmap.width, bitmap.height)
-    val square = Bitmap.createBitmap(bitmap, (bitmap.width - s) / 2, (bitmap.height - s) / 2, s, s)
-    val scaled = Bitmap.createScaledBitmap(square, side, side, true)
-    val px = IntArray(side * side)
-    scaled.getPixels(px, 0, side, 0, 0, side, side)
-    return ByteArray(px.size) { i ->
-        val p = px[i]
-        val luma = (0.2126f * ((p shr 16) and 0xFF) + 0.7152f * ((p shr 8) and 0xFF) + 0.0722f * (p and 0xFF)).toInt()
-        luma.coerceIn(0, 255).toByte()
-    }
-}
-
 /**
  * A source's editor, over the studio: its name with Cancel and Done, the picture, and below it
  * Import a photo, Source Library and Invert. Done gives the brush the picture.
@@ -244,8 +227,13 @@ fun SourceEditor(
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
-            val read = withContext(Dispatchers.IO) {
-                runCatching { uprightPicture { context.contentResolver.openInputStream(uri) }?.let { greyFrom(it) } }.getOrNull()
+            // Pass the full, upright RGBA picture (including its alpha) through the same
+            // source converter as Full. The core letterboxes rectangles and keeps up to 1024².
+            val error = tr("This picture couldn't be used.")
+            val read = sourceAttempt(context, error) {
+                withContext(Dispatchers.IO) {
+                    brushSourcePicture(open = { context.contentResolver.openInputStream(uri) })
+                } ?: throw java.io.IOException("Unreadable source image")
             }
             if (read != null) working = read
         }
