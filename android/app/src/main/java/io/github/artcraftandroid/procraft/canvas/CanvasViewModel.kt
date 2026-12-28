@@ -11595,8 +11595,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clear(l: LayerInfo) = layerChange {
-        it.selectLayer(l.id)
-        it.clearLayer()
+        io.github.artcraftandroid.procraft.ui.clearTargetLayer(it, l.id)
     }
 
     fun rename(l: LayerInfo, name: String) = layerChange(thumbs = false) { it.renameLayer(l.id, name) }

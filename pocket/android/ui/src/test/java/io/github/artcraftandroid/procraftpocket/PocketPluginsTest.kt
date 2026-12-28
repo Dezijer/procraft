@@ -1113,7 +1113,8 @@ class PocketPluginsTest {
         assertEquals(LayerOptionAfter.Changed to listOf("selectLayer(7)", "restylePluginItems(true, false, false, false)"), run(LayerOption.RECOLOUR))
         assertEquals(LayerOptionAfter.Changed to listOf("selectLayer(7)", "restylePluginItems(false, true, true, true)"), run(LayerOption.APPLY_BRUSH))
         assertEquals(LayerOptionAfter.Changed to listOf("rasterizeLayer(7)"), run(LayerOption.RASTERIZE))
-        assertEquals(LayerOptionAfter.Changed to listOf("selectLayer(7)", "clearLayer()"), run(LayerOption.CLEAR))
+        assertEquals(LayerOptionAfter.Changed to listOf("selectLayer(7)", "clearLayer()"), run(LayerOption.CLEAR, answers = mapOf("selectLayer" to true)))
+        assertEquals(LayerOptionAfter.Changed to listOf("selectLayer(7)"), run(LayerOption.CLEAR))
         assertEquals(LayerOptionAfter.Changed to listOf("selectLayerContents(7)"), run(LayerOption.SELECT))
         // the switches turn over
         assertEquals(listOf("setGuideAssisted(true)"), run(LayerOption.DRAWING_ASSIST).second)
@@ -1154,7 +1155,8 @@ class PocketPluginsTest {
         // Rename is the row's; every other option changes the canvas, by the same commands as before
         assertEquals(LayerOptionAfter.Rename to emptyList<String>(), run("Rename"))
         assertEquals(LayerOptionAfter.Changed to listOf("selectLayerContents(7)"), run("Select"))
-        assertEquals(LayerOptionAfter.Changed to listOf("clearLayer()"), run("Clear"))
+        assertEquals(LayerOptionAfter.Changed to listOf("selectLayer(7)", "clearLayer()"), run("Clear", mapOf("selectLayer" to true)))
+        assertEquals(LayerOptionAfter.Changed to listOf("selectLayer(7)"), run("Clear"))
         assertEquals(LayerOptionAfter.Changed to listOf("setLayerAlphaLock(7, true)"), run("Alpha Lock"))
         assertEquals(LayerOptionAfter.Changed to listOf("mergeDown(7)"), run("Merge Down"))
         for (name in LAYER_OPTIONS.map { it.first } - setOf("Rename", "Copy")) assertEquals(name, LayerOptionAfter.Changed, run(name).first)

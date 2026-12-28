@@ -76,6 +76,8 @@ import io.github.artcraftandroid.procraft.core.blendModes
 import io.github.artcraftandroid.procraft.core.rowHoldSeconds
 import io.github.artcraftandroid.procraft.ui.PcIcons
 import io.github.artcraftandroid.procraft.ui.ThumbnailBadge
+import io.github.artcraftandroid.procraft.ui.clearInsteadOfDelete
+import io.github.artcraftandroid.procraft.ui.clearTargetLayer
 import io.github.artcraftandroid.procraft.ui.labelled
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -89,7 +91,7 @@ val LAYER_OPTIONS: List<Pair<String, (CanvasSessionInterface, LayerInfo) -> Laye
     // what it copied is kept, for Copy & Paste's Paste
     message("Copy") to { s, _ -> LayerOptionAfter.Copied(s.copyLayer()) },
     message("Fill Layer") to changes { s, l -> s.fillLayer(l.id) },
-    message("Clear") to changes { s, _ -> s.clearLayer() },
+    message("Clear") to changes { s, l -> clearTargetLayer(s, l.id) },
     message("Alpha Lock") to changes { s, l -> s.setLayerAlphaLock(l.id, !l.alphaLock) },
     message("Mask") to changes { s, l -> s.addMask(l.id) },
     message("Clipping Mask") to changes { s, l -> s.setLayerClipped(l.id, !l.clipped) },
@@ -163,10 +165,7 @@ fun layerOptionCommand(o: LayerOption, s: CanvasSessionInterface, l: LayerInfo):
         LayerOption.FLATTEN -> s.flattenGroup(l.id)
         LayerOption.SELECT -> s.selectLayerContents(l.id)
         LayerOption.FILL -> s.fillLayer(l.id)
-        LayerOption.CLEAR -> {
-            s.selectLayer(l.id)
-            s.clearLayer()
-        }
+        LayerOption.CLEAR -> clearTargetLayer(s, l.id)
         LayerOption.ALPHA_LOCK -> s.setLayerAlphaLock(l.id, !l.alphaLock)
         LayerOption.MASK -> s.addMask(l.id)
         LayerOption.CLIPPING_MASK -> s.setLayerClipped(l.id, !l.clipped)
@@ -253,10 +252,6 @@ fun <T> lockedAmong(layers: List<T>, chosen: (T) -> Boolean, id: (T) -> ULong, p
     return layers.filter { locked(it) && within(it) }.map(id)
 }
 
-/** Whether [session]'s canvas has one layer (or group) alone, its mask aside, and it can be cleared (text, or a filter, holds no paint). */
-private fun onlyLayer(session: CanvasSession): Boolean =
-    session.layers().filter { it.kind != LayerType.MASK }.let { it.size == 1 && !it[0].text && it[0].filter == null }
-
 /** Delete on a locked layer: why not, and its Unlock ([unlock]). */
 fun lockedDeleteAlert(unlock: () -> Unit) = AlertShown(
     tr("Locked layer selection"), tr("A locked layer can’t be deleted. Unlock it first."), tr("Unlock"), danger = false, icon = PcIcons.PageLocked, onAct = unlock,
@@ -264,15 +259,19 @@ fun lockedDeleteAlert(unlock: () -> Unit) = AlertShown(
 
 /** Delete tapped for the [chosen] layers: done by [delete], or told about when one of them is locked. */
 private fun deleteLayers(vm: PocketViewModel, session: CanvasSession, chosen: (LayerInfo) -> Boolean, delete: () -> Unit) {
-    val locked = lockedAmong(session.layers(), chosen, { it.id }, { it.parent }, { it.locked })
-    when (deleteDoes(onlyLayer(session), locked.isNotEmpty())) {
+    val layers = session.layers()
+    val targetIds = layers.filter(chosen).map { it.id }.toSet()
+    if (targetIds.isEmpty()) return
+    val clear = clearInsteadOfDelete(layers, targetIds)
+    val locked = lockedAmong(layers, { it.id in targetIds }, { it.id }, { it.parent }, { it.locked })
+    when (deleteDoes(clear != null, locked.isNotEmpty())) {
         DeleteDoes.TELL -> vm.alert = lockedDeleteAlert {
             locked.forEach { session.setLayerLocked(it, false) }
             vm.changed()
         }
         DeleteDoes.CLEAR -> {
-            session.layers().firstOrNull(chosen)?.let { session.selectLayer(it.id) }
-            session.clearLayer()
+            val layer = clear ?: return
+            clearTargetLayer(session, layer.id)
         }
         DeleteDoes.DELETE -> delete()
     }
@@ -676,7 +675,7 @@ private fun LayerLine(
     ) {
         if (open || shift != 0.dp) {
             for ((i, x) in swipeButtonsX().withIndex()) {
-                val label = listOf(if (l.locked) tr("Unlock") else tr("Lock"), tr("Duplicate"), if (onlyLayer(session)) tr("Clear") else tr("Delete"))[i]
+                val label = listOf(if (l.locked) tr("Unlock") else tr("Lock"), tr("Duplicate"), if (clearInsteadOfDelete(session.layers(), setOf(l.id)) != null) tr("Clear") else tr("Delete"))[i]
                 Box(
                     Modifier.offset(x = x).size(s.SwipeButton, tall).clip(SmoothCornerShape(s.SwipeCorner)).background(if (i == 2) k.red else k.grey)
                         .clickable { onSwipe(i) },
