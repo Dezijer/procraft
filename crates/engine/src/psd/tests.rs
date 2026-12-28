@@ -507,7 +507,7 @@ fn locks_groups_masks_and_names_come_in_as_the_file_has_them() {
             ..Raw::default()
         }
         .filled([6, 6, 6, 255]),
-        // its blend mode and opacity are left out
+        // its blend mode and opacity must survive with the other group settings
         Raw {
             blend: b"mul ",
             opacity: 51,
@@ -540,7 +540,7 @@ fn locks_groups_masks_and_names_come_in_as_the_file_has_them() {
     assert_eq!(&got.pixels[2].1[0..8], &[255, 255, 255, 255, 0, 0, 0, 255]);
     assert!(feathered.locked && feathered.alpha_lock);
     assert!(folder.collapsed && !folder.visible && folder.locked);
-    assert_eq!((folder.blend, folder.opacity), (BlendMode::Normal, 1.0));
+    assert_eq!((folder.blend, folder.opacity), (BlendMode::Multiply, 0.2));
     assert_eq!((unnamed.parent, feathered.parent), (Some(folder.id), Some(folder.id)));
 }
 

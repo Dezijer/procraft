@@ -720,7 +720,8 @@ fn add_item(
                 name: item.string("name").unwrap_or_else(|| "New group".to_owned()),
                 visible: !item.bool("isHidden").unwrap_or(false),
                 opacity: item.real("opacity").unwrap_or(1.0) as f32,
-                blend: BlendMode::Normal,
+                // Optional downstream extension; old/other packages' groups stay Normal.
+                blend: blend_from(item.int("ProCraftGroupBlend").unwrap_or(0)),
                 alpha_lock: false,
                 clipped: item.bool("isClipped").unwrap_or(false),
                 locked: item.bool("isLocked").unwrap_or(false),
@@ -1216,21 +1217,24 @@ fn write_item<W: std::io::Write>(
             .collect();
         let children = b.array(children, true);
         let name = b.string(&l.name);
-        return b.object(
-            &["SilicaGroup", "ValkyrieGroup", "NSObject"],
-            vec![
-                ("animationHeldLength", Value::Int(held(doc, id))),
-                ("children", children),
-                ("document", doc_ref.clone()),
-                ("isClipped", Value::Bool(l.clipped)),
-                ("isCollapsed", Value::Bool(l.collapsed)),
-                ("isHidden", Value::Bool(!l.visible)),
-                ("isLocked", Value::Bool(l.locked)),
-                ("isPrivate", Value::Bool(false)),
-                ("name", name),
-                ("opacity", Value::Real(f64::from(l.opacity))),
-            ],
-        );
+        let mut fields = vec![
+            ("animationHeldLength", Value::Int(held(doc, id))),
+            ("children", children),
+            ("document", doc_ref.clone()),
+            ("isClipped", Value::Bool(l.clipped)),
+            ("isCollapsed", Value::Bool(l.collapsed)),
+            ("isHidden", Value::Bool(!l.visible)),
+            ("isLocked", Value::Bool(l.locked)),
+            ("isPrivate", Value::Bool(false)),
+            ("name", name),
+            ("opacity", Value::Real(f64::from(l.opacity))),
+        ];
+        // Groups' original archive fields have no blend setting. Keep ours in a namespaced
+        // extension, with normal groups written exactly as before.
+        if l.blend != BlendMode::Normal {
+            fields.push(("ProCraftGroupBlend", Value::Int(blend_to(l.blend))));
+        }
+        return b.object(&["SilicaGroup", "ValkyrieGroup", "NSObject"], fields);
     }
     let uuid = uuids.next();
     // (one that can't be read leaves the package unfinished)

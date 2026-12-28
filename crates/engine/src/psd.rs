@@ -1343,13 +1343,16 @@ fn plan(records: &[Record], f: &Format, background: bool) -> Plan {
                 open.push(new_id());
                 continue;
             }
-            // a group keeps its name, whether it is open, hidden or locked; not its blend mode,
-            // opacity or clipping
+            // Keep the group's blend mode and opacity from its layer record as the PSD writer
+            // stores them. Group clipping and distinct isolated Normal/pass-through modes are
+            // not supported by the document model.
             Some(1 | 2) => {
                 let id = open.pop().unwrap_or_else(&mut new_id);
                 layers.push(Layer {
                     kind: LayerKind::Group,
                     visible: !r.hidden,
+                    opacity: f32::from(r.opacity) / 255.0,
+                    blend: blend_mode(&r.blend),
                     locked: r.locked(),
                     collapsed: r.section == Some(2),
                     ..paint_layer(id, name, open.last().copied())
