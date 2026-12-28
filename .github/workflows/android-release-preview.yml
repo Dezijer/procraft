@@ -37,7 +37,17 @@ jobs:
       - name: Set up Android SDK and NDK
         run: |
           cargo install cargo-ndk --version 4.1.2 --locked
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37" "ndk;$NDK_VERSION" >/dev/null
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          echo "Installed platforms:"
+          ls -la "$ANDROID_HOME/platforms" || true
+          if [ ! -f "$ANDROID_HOME/platforms/android-37/android.jar" ]; then
+            "$sdkmanager" --list --channel=3 | grep -E 'platforms;android-(37|36)|ndk;29' || true
+            (set +o pipefail; yes | "$sdkmanager" --channel=3 --install "platforms;android-37")
+          fi
+          test -f "$ANDROID_HOME/platforms/android-37/android.jar"
+          if [ ! -d "$ANDROID_HOME/ndk/$NDK_VERSION" ]; then
+            (set +o pipefail; yes | "$sdkmanager" --channel=3 --install "ndk;$NDK_VERSION")
+          fi
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >>"$GITHUB_ENV"
       - name: Verify bundled preview archive
         run: sha256sum assets/brushes/quick-look.zip
