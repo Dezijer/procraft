@@ -1370,7 +1370,7 @@ fun WrongBuildAlert(vm: CanvasViewModel) {
 }
 
 /** Where each release's files are. */
-private const val RELEASES_PAGE = "https://github.com/bearcraft-studios/procraft/releases/latest"
+private const val RELEASES_PAGE = "https://github.com/Dezijer/procraft/releases/latest"
 
 /** Choices as rows of a rounded group, the chosen one a full blue row. */
 @Composable
