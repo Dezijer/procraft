@@ -3289,7 +3289,7 @@ fn krita_decoding_bytes(k: &procraft_engine::krita::KritaBrush) -> usize {
 pub(crate) fn shape_for(t: &Texture) -> (Option<u32>, Option<Source>, Option<f32>) {
     match t {
         Texture::None => (None, None, None),
-        Texture::Image { bytes, inverted } => match gray_texture(bytes, *inverted) {
+        Texture::Image { bytes, inverted } => match shape_texture(bytes, *inverted) {
             Some(s) => (None, Some(s), None),
             None => {
                 log::warn!("a brush file's shape can't be read: drawing with a stand-in");
@@ -3661,6 +3661,18 @@ fn gray_texture(bytes: &[u8], inverted: bool) -> Option<Source> {
     Source::new(gray_square((w, h, channels), &buf, inverted, TEXTURE_SIZE))
 }
 
+/// A file's own shape at the small stamp resolution. For rectangular images derive this from
+/// the same fitted mask written back to files and read by the full-size renderer. This avoids
+/// different resampling and alignment in previews, small stamps and a later reimport.
+/// Original downstream shape fitting: LicenseRef-Dezijer-Fork-Only (see LICENSE-FORK.md).
+fn shape_texture(bytes: &[u8], inverted: bool) -> Option<Source> {
+    let (w, h, channels, buf) = decode_picture(bytes)?;
+    let side = if w == h { TEXTURE_SIZE } else { image_side(w.max(h)) };
+    let pixels = gray_shape((w, h, channels), &buf, inverted, side);
+    let small = if side == TEXTURE_SIZE { pixels } else { gray_square((side, side, 1), &pixels, false, TEXTURE_SIZE) };
+    Source::new(small)
+}
+
 /// What the image of a brush file's grain gives it beyond `source`: its width, and the image at up
 /// to [`FULL_GRAIN_MOST`] a side if it has more than `source` holds.
 fn grain_file_for(t: &Texture, source: Option<&Source>) -> Option<GrainFile> {
@@ -3677,7 +3689,13 @@ fn grain_file_for(t: &Texture, source: Option<&Source>) -> Option<GrainFile> {
 fn shape_file_for(t: &Texture, source: Option<&Source>) -> Option<ShapeFile> {
     let (Texture::Image { bytes, inverted }, Some(source)) = (t, source) else { return None };
     let (w, h, channels, buf) = decode_picture(bytes)?;
-    Some(ShapeFile { source: source.id, full: full_image((w, h, channels), &buf, *inverted)? })
+    let longest = w.max(h);
+    if longest <= TEXTURE_SIZE {
+        return None;
+    }
+    let side = image_side(longest);
+    let full = FullGrain::new(side as u32, gray_shape((w, h, channels), &buf, *inverted, side))?;
+    Some(ShapeFile { source: source.id, full })
 }
 
 /// The side of the square an image `longest` pixels across is kept in: as much of it as is kept of
@@ -3695,8 +3713,42 @@ fn full_image(size: (usize, usize, usize), buf: &[u8], inverted: bool) -> Option
         .and_then(|side| FullGrain::new(side as u32, gray_square(size, buf, inverted, side)))
 }
 
+/// Fitted stamp mask, without cropping or stretching the image. The black letterbox is applied
+/// after the file's luminance, alpha and inversion conversion; padding must never paint, even
+/// for inverted shapes. Grain tiles instead keep their existing full-square sampling.
+/// Integer aspect rounding is bounded to the available output texels (at least one).
+fn gray_shape(size: (usize, usize, usize), buf: &[u8], inverted: bool, n: usize) -> Vec<u8> {
+    let (w, h, _) = size;
+    if w == h {
+        return gray_square(size, buf, inverted, n);
+    }
+    let longest = w.max(h) as u64;
+    let fit = |dim: usize| ((dim as u64 * n as u64 + longest / 2) / longest).clamp(1, n as u64) as usize;
+    let (width, height) = (fit(w), fit(h));
+    let fitted = gray_resized(size, buf, inverted, (width, height));
+    let (left, top) = ((n - width) / 2, (n - height) / 2);
+    let mut pixels = vec![0; n * n];
+    for (y, row) in fitted.chunks_exact(width).enumerate() {
+        let at = (top + y) * n + left;
+        if let Some(to) = pixels.get_mut(at..at + width) {
+            to.copy_from_slice(row);
+        }
+    }
+    pixels
+}
+
 /// A decoded image (`buf`, `w` x `h`, of `channels`) as grey, `n` square, white for paint.
-pub(crate) fn gray_square((w, h, channels): (usize, usize, usize), buf: &[u8], inverted: bool, n: usize) -> Vec<u8> {
+pub(crate) fn gray_square(size: (usize, usize, usize), buf: &[u8], inverted: bool, n: usize) -> Vec<u8> {
+    gray_resized(size, buf, inverted, (n, n))
+}
+
+/// The existing grayscale/alpha resampler with independent output dimensions.
+fn gray_resized(
+    (w, h, channels): (usize, usize, usize),
+    buf: &[u8],
+    inverted: bool,
+    (width, height): (usize, usize),
+) -> Vec<u8> {
     let value = |x: usize, y: usize| -> f32 {
         let at = (y * w + x) * channels;
         let px = buf.get(at..at + channels).unwrap_or(&[]);
@@ -3719,16 +3771,16 @@ pub(crate) fn gray_square((w, h, channels): (usize, usize, usize), buf: &[u8], i
         let bottom = value(x0, y1) * (1.0 - u) + value(x1, y1) * u;
         top * (1.0 - v) + bottom * v
     };
-    let mut pixels = Vec::with_capacity(n * n);
-    for ty in 0..n {
-        let (y0, y1) = (ty * h / n, ((ty + 1) * h / n).max(ty * h / n + 1).min(h));
-        for tx in 0..n {
-            let v = if w < n || h < n {
-                let at = |t: usize, size: usize| (t as f32 + 0.5) * size as f32 / n as f32 - 0.5;
-                between(at(tx, w), at(ty, h))
+    let mut pixels = Vec::with_capacity(width * height);
+    for ty in 0..height {
+        let (y0, y1) = (ty * h / height, ((ty + 1) * h / height).max(ty * h / height + 1).min(h));
+        for tx in 0..width {
+            let v = if w < width || h < height {
+                let at = |t: usize, size: usize, out: usize| (t as f32 + 0.5) * size as f32 / out as f32 - 0.5;
+                between(at(tx, w, width), at(ty, h, height))
             } else {
                 // each texture pixel the average of the image's pixels it covers
-                let (x0, x1) = (tx * w / n, ((tx + 1) * w / n).max(tx * w / n + 1).min(w));
+                let (x0, x1) = (tx * w / width, ((tx + 1) * w / width).max(tx * w / width + 1).min(w));
                 let mut sum = 0.0;
                 for y in y0..y1 {
                     for x in x0..x1 {
@@ -3849,6 +3901,10 @@ pub(crate) fn sized_gray_png(width: u32, height: u32, pixels: &[u8]) -> Vec<u8> 
     }
     out
 }
+
+#[cfg(test)]
+#[path = "brush_shape_aspect_tests.rs"]
+mod brush_shape_aspect_tests;
 
 #[cfg(test)]
 #[path = "light_press_tests.rs"]
