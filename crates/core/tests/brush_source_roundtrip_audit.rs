@@ -144,8 +144,11 @@ fn real_png_masks_grain_and_shape_stay_byte_exact_through_brushset_and_single_br
     let library_session = CanvasSession::new(32, 32);
     let lib_dir = base.join("libraries");
     assert!(!library_session.open_brushes(lib_dir.to_string_lossy().into_owned()));
-    assert_eq!(library_session.new_brush_library(), Some(1));
-    assert!(library_session.open_brush_library(1));
+    let new_index = library_session.new_brush_library().expect("create dedicated library");
+    assert_eq!(new_index, 1);
+    let new_id = library_session.brush_libraries()[new_index as usize].id;
+    assert!(library_session.open_brush_library_by_id(new_id));
+    assert!(library_session.brush_libraries().iter().any(|library| library.id == new_id && library.current));
     library_session
         .import_any_brushes(
             write_set("Own test masks", &list, |i| format!("fixture-{i}")),
