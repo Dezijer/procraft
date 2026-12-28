@@ -17,10 +17,10 @@ fn assert_layers_sound(d: &Document, context: &str) {
     for (index, layer) in d.layers().iter().enumerate() {
         if layer.kind == LayerKind::Mask {
             assert!(index > 0, "{context}: mask below its owner");
-            let owner = &d.layers()[index - 1];
-            assert_eq!(layer.parent, Some(owner.id), "{context}: mask not next to owner");
-            assert_eq!(owner.kind, LayerKind::Paint, "{context}: mask owner isn't paint");
-            assert_eq!(d.mask_of(owner.id), Some(layer.id), "{context}: mask lookup");
+            let owner = d.layers().get(index - 1);
+            assert_eq!(layer.parent, owner.map(|l| l.id), "{context}: mask not next to owner");
+            assert_eq!(owner.map(|l| l.kind), Some(LayerKind::Paint), "{context}: mask owner isn't paint");
+            assert_eq!(owner.and_then(|l| d.mask_of(l.id)), Some(layer.id), "{context}: mask lookup");
         } else if let Some(p) = layer.parent {
             assert_eq!(d.layer(p).map(|g| g.kind), Some(LayerKind::Group), "{context}: invalid parent");
         }
@@ -34,7 +34,9 @@ fn assert_layers_sound(d: &Document, context: &str) {
             let contents = d.contents(layer.id);
             assert!(contents.len() <= index, "{context}: group descendants after header");
             assert!(
-                d.layers()[index - contents.len()..index].iter().map(|l| l.id).eq(contents),
+                d.layers()
+                    .get(index - contents.len()..index)
+                    .is_some_and(|layers| layers.iter().map(|l| l.id).eq(contents)),
                 "{context}: group subtree split"
             );
         }
@@ -45,8 +47,8 @@ fn assert_layers_sound(d: &Document, context: &str) {
     }
 }
 
-fn reopen(d: &Document) -> Document {
-    serde_json::from_slice::<Document>(&serde_json::to_vec(d).unwrap()).unwrap().repaired()
+fn reopen(d: &Document) -> serde_json::Result<Document> {
+    serde_json::from_slice::<Document>(&serde_json::to_vec(d)?).map(Document::repaired)
 }
 
 #[test]
@@ -64,7 +66,11 @@ fn combine_down_does_not_leave_an_outside_layer_clipped_to_a_group() {
     assert_eq!(d.clip_base(middle), Some(lower));
     assert!(!d.can_clip(upper));
     assert!(!d.layer(upper).unwrap().clipped, "ordinary Combine Down must update the former clipping mask");
-    assert_eq!(reopen(&d).layers(), d.layers(), "saving and opening must not alter the clipping flag");
+    assert_eq!(
+        reopen(&d).expect("serialize and reopen the document").layers(),
+        d.layers(),
+        "saving and opening must not alter the clipping flag"
+    );
 }
 
 #[test]
@@ -82,7 +88,7 @@ fn combining_into_an_existing_group_updates_the_layer_above() {
     assert_eq!(d.members(Some(group)), [a, b, middle]);
     assert!(!d.can_clip(upper));
     assert!(!d.layer(upper).unwrap().clipped, "an outside clipping mask now sits above a group");
-    assert_eq!(reopen(&d).layers(), d.layers());
+    assert_eq!(reopen(&d).expect("serialize and reopen the document").layers(), d.layers());
 }
 
 // Fixed seed generator of ordinary, supported artist actions. Bounded layer count and iteration count.
@@ -105,23 +111,26 @@ fn check_copy_pairs(
     originals: &[LayerId],
     pairs: &[(LayerId, LayerId)],
     context: &str,
-) {
+) -> Result<(), String> {
     let expected: HashSet<_> = originals.iter().copied().collect();
     let from: HashSet<_> = pairs.iter().map(|&(old, _)| old).collect();
     let to: HashSet<_> = pairs.iter().map(|&(_, new)| new).collect();
     assert_eq!(from, expected, "{context}: missing or unexpected original in renderer copy map");
     assert_eq!(to.len(), pairs.len(), "{context}: duplicate copy ID");
     for &(old, new) in pairs {
-        let a = before.layer(old).unwrap();
-        let b = after.layer(new).unwrap();
+        let a = before.layer(old).ok_or_else(|| format!("{context}: original layer missing"))?;
+        let b = after.layer(new).ok_or_else(|| format!("{context}: copied layer missing"))?;
         assert_eq!(a.kind, b.kind, "{context}: copied wrong kind");
         assert_eq!(a.name, b.name, "{context}: copied wrong layer");
         assert!(!b.reference, "{context}: duplicate reference layer");
         assert!(!ids(before).contains(&new), "{context}: copied over original ID");
     }
+    Ok(())
 }
 
-fn check_layer_transactions(with_adjustments: bool) {
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn check_layer_transactions(with_adjustments: bool) -> TestResult {
     let mut accepted = 0usize;
     const SEEDS: u64 = 80;
     const STEPS: usize = 180;
@@ -132,8 +141,12 @@ fn check_layer_transactions(with_adjustments: bool) {
         for step in 0..STEPS {
             let before = d.clone();
             let rows: Vec<_> = d.layer_ids().collect();
-            let any = rows[dice.next(rows.len())];
-            let other = rows[dice.next(rows.len())];
+            let any = *rows
+                .get(dice.next(rows.len()))
+                .ok_or_else(|| format!("seed {seed} step {step}: no layer to select"))?;
+            let other = *rows
+                .get(dice.next(rows.len()))
+                .ok_or_else(|| format!("seed {seed} step {step}: no second layer to select"))?;
             let place = match dice.next(4) {
                 0 => Place::Above(other),
                 1 => Place::Below(other),
@@ -142,7 +155,7 @@ fn check_layer_transactions(with_adjustments: bool) {
             };
             let mut action = dice.next(if with_adjustments { 19 } else { 17 });
             if rows.len() > MAX_ROWS {
-                action = [5, 7, 13, 14][dice.next(4)];
+                action = *[5, 7, 13, 14].get(dice.next(4)).ok_or("bounded removal action not found")?;
             }
             let context = format!("seed {seed} step {step} action {action}");
             match action {
@@ -170,7 +183,7 @@ fn check_layer_transactions(with_adjustments: bool) {
                     if d.has_room(originals.len())
                         && let Some((_, pairs)) = d.duplicate(any)
                     {
-                        check_copy_pairs(&before, &d, &originals, &pairs, &context);
+                        check_copy_pairs(&before, &d, &originals, &pairs, &context)?;
                     }
                 }
                 5 => {
@@ -205,7 +218,7 @@ fn check_layer_transactions(with_adjustments: bool) {
                     if d.has_room(originals.len())
                         && let Some(pairs) = d.duplicate_chosen()
                     {
-                        check_copy_pairs(&before, &d, &originals, &pairs, &context);
+                        check_copy_pairs(&before, &d, &originals, &pairs, &context)?;
                     }
                 }
                 11 => {
@@ -217,17 +230,13 @@ fn check_layer_transactions(with_adjustments: bool) {
                 }
                 12 if rows.len() * 2 <= MAX_ROWS => {
                     let originals = d.items_layers(&[any]);
-                    if d.has_room(originals.iter().filter(|l| l.kind != LayerKind::Group).count()) {
-                        if let Some(pairs) = d.insert_copies(&originals, Landing::Row(place)) {
-                            assert_eq!(
-                                pairs.len(),
-                                originals.len(),
-                                "{context}: cross/paste layer copy map incomplete"
-                            );
-                            assert!(ids(&before).is_subset(&ids(&d)), "{context}: copying removed original");
-                            let expected: Vec<_> = originals.iter().map(|l| l.id).collect();
-                            check_copy_pairs(&before, &d, &expected, &pairs, &context);
-                        }
+                    if d.has_room(originals.iter().filter(|l| l.kind != LayerKind::Group).count())
+                        && let Some(pairs) = d.insert_copies(&originals, Landing::Row(place))
+                    {
+                        assert_eq!(pairs.len(), originals.len(), "{context}: cross/paste layer copy map incomplete");
+                        assert!(ids(&before).is_subset(&ids(&d)), "{context}: copying removed original");
+                        let expected: Vec<_> = originals.iter().map(|l| l.id).collect();
+                        check_copy_pairs(&before, &d, &expected, &pairs, &context)?;
                     }
                 }
                 13 => {
@@ -262,7 +271,7 @@ fn check_layer_transactions(with_adjustments: bool) {
             }
             assert_layers_sound(&d, &context);
             if step % 6 == 0 {
-                let reopened = reopen(&d);
+                let reopened = reopen(&d)?;
                 assert_layers_sound(&reopened, &context);
                 assert_eq!(reopened.layers(), d.layers(), "{context}: normal save/reopen changed layer metadata");
                 assert_eq!(reopened.current(), d.current(), "{context}: current row changed on reopen");
@@ -274,16 +283,17 @@ fn check_layer_transactions(with_adjustments: bool) {
         SEEDS as usize * STEPS
     );
     assert!(accepted > SEEDS as usize * STEPS / 3);
+    Ok(())
 }
 
 #[test]
-fn ordinary_layer_panel_transactions_preserve_structure_and_reopen() {
-    check_layer_transactions(false);
+fn ordinary_layer_panel_transactions_preserve_structure_and_reopen() -> TestResult {
+    check_layer_transactions(false)
 }
 
 #[test]
-fn ordinary_adjustment_layer_transactions_preserve_structure_and_reopen() {
-    check_layer_transactions(true);
+fn ordinary_adjustment_layer_transactions_preserve_structure_and_reopen() -> TestResult {
+    check_layer_transactions(true)
 }
 
 fn add_adjustment(d: &mut Document) -> LayerId {
@@ -303,7 +313,7 @@ fn disabling_clipping_on_adjustment_updates_paint_above() {
     assert!(d.set_clipped(adjustment, false));
     assert!(!d.can_clip(paint));
     assert!(!d.layer(paint).unwrap().clipped, "clipping above an unclipped adjustment is not supported");
-    assert_eq!(reopen(&d).layers(), d.layers());
+    assert_eq!(reopen(&d).expect("serialize and reopen the document").layers(), d.layers());
 }
 
 #[test]
@@ -321,7 +331,7 @@ fn deleting_the_adjustment_chain_base_repairs_clipping_in_one_pass() {
     assert_layers_sound(&d, "after deleting adjustment chain base");
     assert!(!d.layer(b).unwrap().clipped);
     assert!(!d.layer(paint).unwrap().clipped);
-    assert_eq!(reopen(&d).layers(), d.layers());
+    assert_eq!(reopen(&d).expect("serialize and reopen the document").layers(), d.layers());
 }
 
 #[test]
@@ -335,7 +345,7 @@ fn inserting_an_unclipped_adjustment_updates_the_layer_above() {
     assert_eq!(d.below(paint), Some(adjustment));
     assert!(!d.can_clip(paint));
     assert!(!d.layer(paint).unwrap().clipped);
-    assert_eq!(reopen(&d).layers(), d.layers());
+    assert_eq!(reopen(&d).expect("serialize and reopen the document").layers(), d.layers());
 }
 
 #[test]
@@ -361,5 +371,5 @@ fn valid_adjustment_chain_is_kept_when_grouping_unrelated_layers() {
         assert_eq!(d.clip_base(id), Some(base));
     }
     assert_layers_sound(&d, "after unrelated group editing");
-    assert_eq!(reopen(&d).layers(), d.layers());
+    assert_eq!(reopen(&d).expect("serialize and reopen the document").layers(), d.layers());
 }

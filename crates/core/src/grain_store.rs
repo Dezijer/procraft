@@ -583,7 +583,7 @@ mod tests {
         match kind {
             Shape => assert!(back.shape_file_now().is_none()),
             Grain => assert!(back.grain_file_now().is_none()),
-            _ => unreachable!(),
+            _ => panic!("not a shape or grain"),
         }
         drop(st);
         let _ = fs::remove_dir_all(&dir);
