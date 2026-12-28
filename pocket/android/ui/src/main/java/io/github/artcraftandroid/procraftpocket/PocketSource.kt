@@ -235,6 +235,7 @@ fun SourceEditor(
     val scope = rememberCoroutineScope()
     var working by remember { mutableStateOf(session.studioSourcePicture(kind).takeIf { it.isNotEmpty() } ?: session.studioSource(kind)) }
     val current = working
+    // Custom source shelf/export additions only: LicenseRef-Dezijer-Fork-Only (LICENSE-FORK.md).
     val actions = sourceActions(grain, brushName) { current }
     var library by remember { mutableStateOf(false) }
     // Back: the source library gives the buttons back, then the editor goes as Cancel (the studio stays)

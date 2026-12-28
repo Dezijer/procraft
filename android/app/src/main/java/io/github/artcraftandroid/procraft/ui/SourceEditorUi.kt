@@ -117,6 +117,7 @@ fun SourceEditor(vm: CanvasViewModel) {
         vm.repeatSource(pixels, 1f + scale * 3f, rotate * 360f, overlap, hardness, mirror, pyramid)
     fun result(): ByteArray = if (repeating && image.isNotEmpty()) repeated(image) else image
     // Capture an immutable version of the edit before its full-size repeat runs in the worker.
+    // Custom source shelf/export additions only: LicenseRef-Dezijer-Fork-Only (LICENSE-FORK.md).
     val actions = sourceActions(grain, vm.studioName, remember(image, repeating, scale, rotate, overlap, hardness, mirror, pyramid) {
         val raw = image
         val applyRepeat = repeating
