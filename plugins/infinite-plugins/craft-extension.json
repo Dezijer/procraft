@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "io.github.artcraftandroid.infinite-plugins",
   "name": "Infinite Plugins",
-  "version": "1.0.26",
+  "version": "1.0.27",
   "holds": [
     "hooks",
     "filter",
