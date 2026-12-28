@@ -9,6 +9,7 @@ Include:
 - Provider, tool, and model or model version, where actually known.
 - What the AI assisted with (for example: implementation, testing, documentation, or review).
 - If the model identity was not exposed, explicitly state that it is unknown.
+- Recommended: list publicly shareable AI skills, reusable workflows, or toolkits materially used, with their names, versions (if known), and optionally public documentation links. If none were used or their identities are unknown, say so if possible. Do not disclose confidential or proprietary instructions, private prompts, or private skill contents.
 
 This contribution policy applies to external contributors and separately authorized downstream redistribution.
 
