@@ -1,6 +1,5 @@
 name: Something went wrong
 description: Report a problem while drawing or using this fork. No technical knowledge needed.
-title: ""
 body:
   - type: markdown
     attributes:
