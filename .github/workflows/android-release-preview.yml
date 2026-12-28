@@ -65,6 +65,15 @@ jobs:
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: ProCraft-Android-ARM64-Release-preview
-          path: dist/
+          name: ProCraft-Pocket-ARM64-Release-preview
+          path: |
+            dist/ProCraft-Pocket-arm64-release-preview.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProCraft-Full-ARM64-Release-preview
+          path: |
+            dist/ProCraft-Full-arm64-release-preview.apk
+            dist/SHA256SUMS.txt
           if-no-files-found: error
