@@ -69,6 +69,7 @@ impl StockBrush {
             name: self.name.to_owned(),
             author: String::new(),
             settings,
+            opaque_archive_fields: Default::default(),
             max_size: self.max_size,
             min_size: self.min_size,
             shape_angle: self.shape_angle,

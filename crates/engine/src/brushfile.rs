@@ -19,6 +19,8 @@ pub struct BrushFile {
     pub author: String,
     /// The studio's controls, in the order to set them (the sizes apart: see [`set_sizes`]).
     pub settings: Vec<(String, f32)>,
+    /// Bounded unknown inert metadata, never a source of settings or resource files.
+    pub opaque_archive_fields: crate::brush_metadata::OpaqueBrushFields,
     /// The file's maximum size (its stamps' squares, in [`PIXELS_PER_SIZE`]).
     pub max_size: f32,
     /// The file's least size, in the same units, if it has one.
@@ -572,6 +574,68 @@ pub fn pressure_curve_of(key: &str) -> Option<PressureCurve> {
     PRESSURE_CURVES.iter().find(|(_, k)| *k == key).map(|(kind, _)| *kind)
 }
 
+/// All reader- and writer-owned root field names, including old aliases not emitted again.
+/// Their normalized current values must take precedence over opaque source metadata.
+pub(crate) fn owned_archive_key(key: &str) -> bool {
+    PLAIN.iter().any(|(_, k, _)| *k == key)
+        || PRESSURE_CURVES.iter().any(|(_, k)| *k == key)
+        || SLIDERS.iter().any(|(size, opacity)| *size == key || *opacity == key)
+        || PRESSURES.contains(&key)
+        || matches!(
+            key,
+            "name"
+                | "authorName"
+                | "version"
+                | "maxSize"
+                | "minSize"
+                | "dynamicsPressureSpeed"
+                | "dynamicsRenderType"
+                | "dynamicsGlazeType"
+                | "dynamicsGlaze"
+                | "shapeCount"
+                | "shapeRoll"
+                | "shapeAzimuth"
+                | "renderingRecursiveMixing"
+                | "renderingMaxTransfer"
+                | "renderingModulatedTransfer"
+                | "taperVersion"
+                | "shapeFilter"
+                | "shapeFilterMode"
+                | "textureFilter"
+                | "textureFilterMode"
+                | "extendedBlend2"
+                | "extendedBlend"
+                | "blendMode"
+                | "grainBlendModeExtended"
+                | "grainBlendMode"
+                | "burntEdgesBlendModeExtended"
+                | "burntEdgesBlendMode"
+                | "grainOrientation"
+                | "textureOrientation"
+                | "shapeOrientation"
+                | "shapeAngle"
+                | "dualBlendModeExtended"
+                | "dualBlendMode"
+                | "bundledShapePath"
+                | "bundledGrainPath"
+                | "bundledMetallicPath"
+                | "bundledRoughnessPath"
+                | "shapeInverted"
+                | "textureInverted"
+                | "metallicGrainInverted"
+                | "roughnessGrainInverted"
+                | "savedPaintSizes"
+                | "savedSmudgeSizes"
+                | "savedEraseSizes"
+                | "savedPaintOpacities"
+                | "savedSmudgeOpacities"
+                | "savedEraseOpacities"
+                | "dynamicsPressureOverall"
+                | "dynamicsPressureSizeCurve"
+                | "dynamicsPressureOpacityCurve"
+        )
+}
+
 /// Reads the brush whose files are under `prefix` in `zip`.
 fn read_in(zip: &ZipReader<'_>, prefix: &str) -> Option<BrushFile> {
     let archive = Archive::read(&zip.read(&format!("{prefix}Brush.archive"))?)?;
@@ -810,6 +874,7 @@ fn read_in(zip: &ZipReader<'_>, prefix: &str) -> Option<BrushFile> {
         name: f.text("name").unwrap_or_else(|| "Imported Brush".to_owned()),
         author: f.text("authorName").unwrap_or_default(),
         settings,
+        opaque_archive_fields: crate::brush_metadata::OpaqueBrushFields::capture(root, owned_archive_key),
         max_size: f.num("maxSize").unwrap_or(1.0) as f32,
         min_size: f.num("minSize").map(|v| v as f32),
         // with the shape editor's turn of its image
@@ -889,9 +954,7 @@ const MOST_PLUGIN_ROW_KEY: usize = 256;
 /// its body where nothing lies under it, and how far its water thins that (0 to 1 each); and a
 /// brush's own speed range (see `speed_straight` in the stroke's speed), screen points a second.
 /// The native Wet Mix mode can separately opt out of pickup from empty space.
-const OWN_ROWS: [&str; 6] = [
-    "wet_body", "wet_thins", "wet_keep_pigment", "speed_straight", "speed_from", "speed_full",
-];
+const OWN_ROWS: [&str; 6] = ["wet_body", "wet_thins", "wet_keep_pigment", "speed_straight", "speed_from", "speed_full"];
 /// The most one of [`OWN_ROWS`] may be: a speed, screen points a second; any other, 1.
 fn own_row_most(key: &str) -> f32 {
     if matches!(key, "speed_from" | "speed_full") { crate::studio::MOST_SPEED } else { 1.0 }
@@ -1151,6 +1214,7 @@ fn add_brush<W: std::io::Write>(
             put(key, Value::Real(f64::from(p.clamp(0.0, 1.0))));
         }
     }
+    brush.opaque_archive_fields.append(&mut b, &mut fields, owned_archive_key);
     let refs: Vec<(&str, Value)> = fields.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
     b.fill(&root, &["SilicaBrush", "ValkyrieBrush", "NSObject"], refs);
     let archive = b.finish(root);

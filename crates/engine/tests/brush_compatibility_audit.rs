@@ -73,6 +73,9 @@ fn supplied_legacy_fixtures_parse_as_actual_procraft_brushset_files() {
         assert!(!set.is_empty());
         assert!(brushes.iter().all(|b| !b.name.is_empty() && !b.settings.is_empty()));
         assert!(brushes.iter().all(|b| b.settings.iter().all(|(_, v)| v.is_finite())));
+        // These are produced by ProCraft's known-schema writer; they should not be mistaken for
+        // new unknown metadata, or make saved libraries larger after the update.
+        assert!(brushes.iter().all(|b| b.opaque_archive_fields.is_empty()), "{set}");
         eprintln!("{set}: {}", brushes.len());
         sets += 1;
         total += brushes.len();
@@ -110,8 +113,7 @@ fn retained_pressure_size_switch_and_scalar_barrel_roll_fields_still_do_not_chan
 }
 
 #[test]
-#[ignore = "manual compatibility diagnostic: not a requirement to keep dropping future archive fields"]
-fn unrecognized_keyed_archive_fields_are_not_carried_through_reexport_yet() {
+fn unknown_scalar_should_be_retained_on_reexport() {
     use procraft_engine::{
         keyed::{Archive, Builder},
         plist::Value,
@@ -133,6 +135,7 @@ fn unrecognized_keyed_archive_fields_are_not_carried_through_reexport_yet() {
     let f = read(&archive.finish()).expect("unknown field shouldn't prevent import");
     let mut brush = Brush::round_pen();
     brush.name = f.name;
+    brush.opaque_archive_fields = f.opaque_archive_fields;
     for (k, v) in f.settings {
         brush.set_setting(&k, v);
     }
@@ -141,5 +144,5 @@ fn unrecognized_keyed_archive_fields_are_not_carried_through_reexport_yet() {
     let out = Archive::read(&zip.read("Brush.archive").unwrap()).unwrap();
     let root = out.root().unwrap();
     assert!((root.real("plotSpacing").unwrap() - 0.2).abs() < 1e-5, "positive control: known field retained");
-    assert!(root.raw("futureFixtureParameter").is_none(), "unrecognized field currently dropped");
+    assert_eq!(root.real("futureFixtureParameter"), Some(0.731));
 }

@@ -3072,6 +3072,7 @@ fn png_tip(png: &[u8], white: bool) -> Option<procraft_engine::abr::AbrTip> {
 pub(crate) fn brush_from(file: &BrushFile) -> Brush {
     // only the curves the file has (a control without one doesn't follow the pressure)
     let mut b = Brush { name: file.name.clone(), pressure_curves: Default::default(), ..Brush::round_pen() };
+    b.opaque_archive_fields = file.opaque_archive_fields.clone();
     let (image, source, hardness) = shape_for(&file.shape);
     b.shape.image = image;
     b.shape_file = shape_file_for(&file.shape, source.as_ref());

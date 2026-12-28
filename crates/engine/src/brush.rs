@@ -797,6 +797,8 @@ pub struct Brush {
     pub rendering: Rendering,
     /// Brush studio controls the engine does not draw yet, by key (see `studio`).
     pub extra: BTreeMap<String, f32>,
+    /// Inert metadata from an imported brush archive, kept apart from anything used for painting.
+    pub opaque_archive_fields: crate::brush_metadata::OpaqueBrushFields,
     /// Values saved on the side sliders while this brush is in use, shown there as notches.
     pub notches: Notches,
     /// Where its size and opacity sliders stand for painting, smudging and erasing (slider places
@@ -974,6 +976,7 @@ impl Brush {
             tilt: Tilt::default(),
             rendering: Rendering::BuildUp,
             extra: BTreeMap::new(),
+            opaque_archive_fields: Default::default(),
             notches: Notches::default(),
             sliders: [None; 3],
             pressures: [None; 3],

@@ -337,6 +337,9 @@ struct SavedBrush {
     stock_name: Option<bool>,
     #[serde(default)]
     settings: BTreeMap<String, f32>,
+    /// Inert unknown archive fields, encoded separately; absent in older libraries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    opaque_archive_fields: Option<String>,
     #[serde(default)]
     curve: Vec<[f32; 2]>,
     /// The pressure's own curves for the size and the opacity, if they differ.
@@ -1169,6 +1172,7 @@ fn origin_in(shipped: &[BrushSet], origin: Option<(usize, usize)>) -> Brush {
 /// previews, slider places and makers (a dual brush's second compared the same way).
 fn same_settings(a: &Brush, b: &Brush) -> bool {
     let bare = |x: &Brush| Brush {
+        opaque_archive_fields: Default::default(),
         name: String::new(),
         stock_name: None,
         reset_point: None,
@@ -1360,6 +1364,7 @@ impl State {
             notches: SavedNotches::of(&brush.notches),
             sliders: if brush.sliders.iter().any(Option::is_some) { brush.sliders.to_vec() } else { Vec::new() },
             pressures: if brush.pressures.iter().any(Option::is_some) { brush.pressures.to_vec() } else { Vec::new() },
+            opaque_archive_fields: brush.opaque_archive_fields.saved_text(),
             author: brush.author.as_ref().map(|a| SavedAuthor {
                 name: a.name.clone(),
                 picture: text(&a.picture),
@@ -1404,6 +1409,7 @@ impl State {
         let origin = self.library.get(set).and_then(|s| s.origin(index));
         let brush = self.brush(tool);
         let bare = |b: &Brush| Brush {
+            opaque_archive_fields: Default::default(),
             thumbnail: None,
             author: None,
             reset_point: None,
@@ -1501,6 +1507,11 @@ impl State {
         };
         let png = |text: &Option<String>| text.as_deref().and_then(picture);
         brush.thumbnail = png(&b.thumbnail);
+        brush.opaque_archive_fields = b
+            .opaque_archive_fields
+            .as_deref()
+            .map(procraft_engine::brush_metadata::OpaqueBrushFields::from_saved_text)
+            .unwrap_or_default();
         brush.engine = b.engine.as_ref().and_then(|(engine, text)| {
             let data = picture(text)?;
             Some(procraft_engine::brush::OutsideBrush { engine: engine.clone(), data })

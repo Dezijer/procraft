@@ -89,6 +89,19 @@ impl Archive {
 }
 
 impl<'a> Object<'a> {
+    /// The inline fields of this object, for copying a restricted subset of inert metadata.
+    pub(crate) fn fields(&self) -> &'a [(String, Value)] {
+        match self.fields {
+            Value::Dict(fields) => fields,
+            _ => &[],
+        }
+    }
+
+    /// Looks at a referenced value without interpreting it or following another reference.
+    pub(crate) fn referenced_value(&self, uid: u64) -> Option<&'a Value> {
+        self.archive.objects.get(usize::try_from(uid).ok()?)
+    }
+
     /// The class the object was archived as.
     pub fn class(&self) -> Option<&'a str> {
         let uid = self.fields.get("$class")?.as_uid()?;
