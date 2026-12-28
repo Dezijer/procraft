@@ -77,3 +77,30 @@ jobs:
             dist/ProCraft-Full-arm64-release-preview.apk
             dist/SHA256SUMS.txt
           if-no-files-found: error
+
+  functional-qa:
+    name: Engine, brush persistence and artist regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      WGPU_BACKEND: vulkan
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: artist-functional-qa
+      - name: Install software Vulkan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+      - name: Engine tests
+        run: cargo test --locked -p procraft-engine
+      - name: Artist GPU regression fixtures
+        run: cargo test --locked -p procraft-gpu --test artist_regression
+      - name: Brush source and metadata persistence
+        run: cargo test --locked -p procraft-core --test brush_opaque_archive_persistence --test brush_source_roundtrip_audit
