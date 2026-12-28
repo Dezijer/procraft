@@ -7769,30 +7769,39 @@ fn wet_paint_keeps_a_stroke_of_stamps_a_display_frame_apart() {
     assert!(pixel(&layer, 640, 300, 32)[3] > 100, "{:?}", pixel(&layer, 640, 300, 32));
 }
 
+// Original fork regression below: LicenseRef-Dezijer-Fork-Only; see LICENSE-FORK.md.
 #[test]
 fn wet_keep_pigment_preserves_coverage_without_sampling_the_background() {
     let Some(gpu) = gpu() else { return };
     let _check = NoErrors(&gpu);
     eprintln!("Wet Mix rendering on {:?}", gpu.adapter.get_info());
-    let stroke = |keep: bool, painted_white: bool, lower_white: bool| {
+    let stroke = |keep: bool, foreground: Option<[f32; 3]>, lower_white: bool| {
         let mut doc = Document::new(128, 64);
         let mut canvas = Canvas::new(&gpu, &doc).unwrap();
         if lower_white {
             canvas.begin_stroke(doc.current(), StrokeStyle::new(StrokeTool::Paint, [1.0; 3], 1.0));
             canvas.add_stamps(&[Stamp::round(Vec2::new(64.0, 32.0), 80.0, 1.0)]);
             canvas.end_stroke();
+            canvas.render(&gpu, &mut doc, None);
             doc.add_layer();
             canvas.render(&gpu, &mut doc, None);
         }
-        if painted_white {
-            canvas.begin_stroke(doc.current(), StrokeStyle::new(StrokeTool::Paint, [1.0; 3], 1.0));
+        if let Some(color) = foreground {
+            canvas.begin_stroke(doc.current(), StrokeStyle::new(StrokeTool::Paint, color, 1.0));
             canvas.add_stamps(&(0..64).map(|y| dot(Vec2::new(40.0, y as f32), 10.0)).collect::<Vec<_>>());
             canvas.end_stroke();
             canvas.render(&gpu, &mut doc, None);
+            let active = canvas.read_layer(&gpu, doc.current()).unwrap();
+            let [r, g, b] = color.map(|value| (value * 255.0) as u8);
+            assert_eq!(pixel(&active, 128, 40, 32), [r, g, b, 255]);
         }
         let mut brush = Brush::round_pen();
         brush.set_setting("wet_dilution", 0.84);
         brush.set_setting("wet_pull", 0.8);
+        // A glaze samples the paint before the stroke, rather than later stamps sampling
+        // earlier ones, so it tests pickup of the actual band. A small fresh charge
+        // still runs out along the stroke normally.
+        brush.set_setting("rendering_mode", 2.0);
         brush.set_setting("wet_charge", 0.1);
         brush.set_setting("wet_keep_pigment", if keep { 1.0 } else { 0.0 });
         let wet = StrokeStyle::for_brush(&brush, StrokeTool::Paint, [1.0, 0.0, 0.0], 1.0, false);
@@ -7807,20 +7816,25 @@ fn wet_keep_pigment_preserves_coverage_without_sampling_the_background() {
         canvas.render(&gpu, &mut doc, None);
         canvas.read_layer(&gpu, doc.current()).unwrap()
     };
-    let plain = stroke(false, false, false);
-    let kept = stroke(true, false, false);
+    let plain = stroke(false, None, false);
+    let kept = stroke(true, None, false);
     let old = pixel(&plain, 128, 100, 32);
     let new = pixel(&kept, 128, 100, 32);
     assert!(new[3] > old[3] && new[3] > 210, "old={old:?}, kept={new:?}");
     assert!(new[0] > 210 && new[1] < 4 && new[2] < 4, "{new:?}");
-    let lower = stroke(true, false, true);
+    let lower = stroke(true, None, true);
     assert_eq!(pixel(&lower, 128, 100, 32), new);
-    let white = stroke(true, true, false);
-    let mixed = pixel(&white, 128, 40, 32);
-    assert!(mixed[1] > 100, "actually painted white should still mix: {mixed:?}");
-    let carried = pixel(&white, 128, 60, 32);
-    eprintln!("legacy={old:?}, preserved={new:?}, mixed={mixed:?}, carried={carried:?}");
-    assert!(carried[1] > new[1], "the actual white pigment is picked up past the band: {carried:?}");
+    let white = stroke(true, Some([1.0; 3]), false);
+    let blue = stroke(true, Some([0.0, 0.0, 1.0]), false);
+    let white_mixed = pixel(&white, 128, 40, 32);
+    let white_carried = pixel(&white, 128, 60, 32);
+    let blue_mixed = pixel(&blue, 128, 40, 32);
+    let blue_carried = pixel(&blue, 128, 60, 32);
+    eprintln!("legacy={old:?}, preserved={new:?}, white={white_mixed:?} then {white_carried:?}, blue={blue_mixed:?} then {blue_carried:?}");
+    assert!(white_mixed[1] > 100, "painted white participates: {white_mixed:?}");
+    assert!(blue_mixed[2] > 100 && blue_mixed[1] < 4, "painted blue participates: {blue_mixed:?}");
+    assert!(white_carried[1] > 20, "white pigment picked up past the band: {white_carried:?}");
+    assert!(blue_carried[2] > 20 && blue_carried[1] < 4, "blue pigment picked up past the band: {blue_carried:?}");
 }
 
 #[test]
