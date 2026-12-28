@@ -9,9 +9,7 @@ pub(crate) fn gallery_attempt<T>(
 ) -> Result<T, String> {
     let panic_error =
         |panic: Box<dyn std::any::Any + Send>| format!("it stopped: {}", procraft_gpu::panic_message(panic.as_ref()));
-    let written = std::panic::catch_unwind(std::panic::AssertUnwindSafe(write))
-        .map_err(panic_error)
-        .and_then(|r| r);
+    let written = std::panic::catch_unwind(std::panic::AssertUnwindSafe(write)).map_err(panic_error).and_then(|r| r);
     // On cancellation or an unwind, let go of the session tracked by the card's Cancel.
     // Dropping that last handle can itself enter the graphics backend.
     let released = std::panic::catch_unwind(std::panic::AssertUnwindSafe(closed)).map_err(panic_error);
@@ -43,9 +41,7 @@ mod tests {
                 result
             })
         };
-        let result = worker
-            .join()
-            .expect("the gallery worker returned a result, not a panic");
+        let result = worker.join().expect("the gallery worker returned a result, not a panic");
         assert!(result.unwrap_err().contains("graphics device stopped"));
         assert!(closed.load(Ordering::SeqCst), "session retained after device failure");
         assert!(ended.load(Ordering::SeqCst), "no error result to end the export card");
@@ -65,10 +61,7 @@ mod tests {
         let closed = || closes.set(closes.get() + 1);
         assert_eq!(gallery_attempt(|| Ok(42), closed), Ok(42));
         assert_eq!(closes.get(), 1);
-        assert_eq!(
-            gallery_attempt::<()>(|| Err("out of space".into()), closed),
-            Err("out of space".into())
-        );
+        assert_eq!(gallery_attempt::<()>(|| Err("out of space".into()), closed), Err("out of space".into()));
         assert_eq!(closes.get(), 2);
     }
 }

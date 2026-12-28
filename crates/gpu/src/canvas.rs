@@ -3653,7 +3653,13 @@ fn wet_stamp(
         int(y1),
         if u.grain_mirrored != 0 { 1.0 } else { 0.0 },
         f32::from_bits(u.dither),
-        if keep_pigment { 2.0 } else if body.is_some() { 1.0 } else { 0.0 },
+        if keep_pigment {
+            2.0
+        } else if body.is_some() {
+            1.0
+        } else {
+            0.0
+        },
         body.unwrap_or(0.0),
     ]
 }
@@ -14111,7 +14117,13 @@ impl Canvas {
                         };
                         uniform.alpha *= strength;
                         if let Some(slot) = list.stamps.get_mut(k) {
-                            *slot = wet_stamp(&uniform, [pull, mixture, final_mixture], [r, g, b], style.body, style.keep_pigment);
+                            *slot = wet_stamp(
+                                &uniform,
+                                [pull, mixture, final_mixture],
+                                [r, g, b],
+                                style.body,
+                                style.keep_pigment,
+                            );
                         }
                         own.push((uniform, bbox));
                     }

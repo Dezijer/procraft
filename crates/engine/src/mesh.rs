@@ -543,12 +543,12 @@ pub fn write_obj(mesh: &Mesh, mtl: &str, names: &[String]) -> String {
             let _ = writeln!(out, "g");
         }
         for (k, t) in mesh.triangles.get(part.first..part.first + part.count).unwrap_or(&[]).iter().enumerate() {
-            if groups.peek().is_some_and(|s| s.part == i && s.first == part.first + k) {
-                if let Some(group) = groups.next() {
-                    // OBJ group names occupy a single line; the loader also treats # as a comment.
-                    let name = group.name.replace(['\r', '\n', '#'], "_");
-                    let _ = writeln!(out, "g {name}");
-                }
+            if groups.peek().is_some_and(|s| s.part == i && s.first == part.first + k)
+                && let Some(group) = groups.next()
+            {
+                // OBJ group names occupy a single line; the loader also treats # as a comment.
+                let name = group.name.replace(['\r', '\n', '#'], "_");
+                let _ = writeln!(out, "g {name}");
             }
             let [a, b, c] = t.map(|k| u64::from(k) + 1);
             let _ = writeln!(out, "f {a}/{a}/{a} {b}/{b}/{b} {c}/{c}/{c}");

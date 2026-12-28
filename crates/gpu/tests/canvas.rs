@@ -7807,11 +7807,15 @@ fn wet_keep_pigment_preserves_coverage_without_sampling_the_background() {
         let wet = StrokeStyle::for_brush(&brush, StrokeTool::Paint, [1.0, 0.0, 0.0], 1.0, false);
         assert!(!wet.from_image);
         canvas.begin_stroke(doc.current(), wet);
-        canvas.add_stamps(&(0..140).map(|i| Stamp {
-            distance: i as f32 * 0.7,
-            time_ms: f64::from(i),
-            ..Stamp::round(Vec2::new(10.0 + i as f32 * 0.7, 32.0), 4.0, 0.5)
-        }).collect::<Vec<_>>());
+        canvas.add_stamps(
+            &(0..140)
+                .map(|i| Stamp {
+                    distance: i as f32 * 0.7,
+                    time_ms: f64::from(i),
+                    ..Stamp::round(Vec2::new(10.0 + i as f32 * 0.7, 32.0), 4.0, 0.5)
+                })
+                .collect::<Vec<_>>(),
+        );
         canvas.end_stroke();
         canvas.render(&gpu, &mut doc, None);
         canvas.read_layer(&gpu, doc.current()).unwrap()
@@ -7830,7 +7834,9 @@ fn wet_keep_pigment_preserves_coverage_without_sampling_the_background() {
     let white_carried = pixel(&white, 128, 60, 32);
     let blue_mixed = pixel(&blue, 128, 40, 32);
     let blue_carried = pixel(&blue, 128, 60, 32);
-    eprintln!("legacy={old:?}, preserved={new:?}, white={white_mixed:?} then {white_carried:?}, blue={blue_mixed:?} then {blue_carried:?}");
+    eprintln!(
+        "legacy={old:?}, preserved={new:?}, white={white_mixed:?} then {white_carried:?}, blue={blue_mixed:?} then {blue_carried:?}"
+    );
     assert!(white_mixed[1] > 100, "painted white participates: {white_mixed:?}");
     assert!(blue_mixed[2] > 100 && blue_mixed[1] < 4, "painted blue participates: {blue_mixed:?}");
     assert!(white_carried[1] > 20, "white pigment picked up past the band: {white_carried:?}");

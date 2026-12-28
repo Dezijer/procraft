@@ -2096,9 +2096,10 @@ impl Document {
         // Bottom first: an adjustment can support clipping above it only while it is
         // itself clipped. Resolve each lower layer before testing the next one.
         for i in 0..self.layers.len() {
-            let id = self.layers[i].id;
-            if self.layers[i].clipped && !self.can_clip(id) {
-                self.layers[i].clipped = false;
+            if self.layers.get(i).is_some_and(|layer| layer.clipped && !self.can_clip(layer.id))
+                && let Some(layer) = self.layers.get_mut(i)
+            {
+                layer.clipped = false;
             }
         }
     }
