@@ -185,6 +185,72 @@ fn a_filter_layer_shows_what_is_below_it_through_its_filter_as_its_settings_say(
 }
 
 #[test]
+fn a_blended_filter_layer_s_mask_controls_the_whole_effect_including_after_merge() {
+    let Some(gpu) = gpu() else { return };
+    const S: u32 = 16;
+    let colour = [128, 64, 192, 255];
+    // The grey filter yields 87 (Rec. 709 luminance). Multiply yields the RGB below.
+    const NORMAL: [u8; 4] = [87, 87, 87, 255];
+    const MULTIPLY: [u8; 4] = [44, 22, 65, 255];
+    const HALF: [u8; 4] = [86, 43, 128, 255];
+
+    for clipped in [false, true] {
+        let (mut canvas, mut doc, base, f) = over(&gpu, S, [128, 64, 192], "t.grey");
+        doc.set_clipped(f, clipped);
+        let mask = doc.add_mask(f).unwrap();
+        canvas.render(&gpu, &mut doc, None);
+        let stripes: Vec<u8> = (0..S * S)
+            .flat_map(|i| match i % S / 4 {
+                0 => [0, 0, 0, 255],
+                1 => [0; 4],
+                2 => [128, 128, 128, 255],
+                _ => [255; 4],
+            })
+            .collect();
+        canvas.put_layer(mask, stripes);
+        canvas.invalidate();
+        canvas.render(&gpu, &mut doc, None);
+        let normal = canvas.read_composite(&gpu).unwrap();
+        assert_eq!(at(&normal, S, 2, 8), colour);
+        assert_eq!(at(&normal, S, 6, 8), colour);
+        assert!(near(at(&normal, S, 14, 8), NORMAL, 1));
+
+        doc.set_blend(f, BlendMode::Multiply);
+        doc.set_opacity(f, 0.0);
+        canvas.invalidate();
+        canvas.render(&gpu, &mut doc, None);
+        assert_eq!(canvas.read_composite(&gpu).unwrap(), colour.repeat((S * S) as usize));
+
+        doc.set_opacity(f, 1.0);
+        canvas.invalidate();
+        canvas.render(&gpu, &mut doc, None);
+        let shown = canvas.read_composite(&gpu).unwrap();
+        assert_eq!(at(&shown, S, 2, 8), colour, "black mask must hide Multiply (clipped {clipped})");
+        assert_eq!(at(&shown, S, 6, 8), colour, "transparent mask must hide Multiply");
+        assert!(near(at(&shown, S, 10, 8), HALF, 1), "{:?}", at(&shown, S, 10, 8));
+        assert!(near(at(&shown, S, 14, 8), MULTIPLY, 1));
+
+        // The pixel result of merging the adjustment must be the same as its live preview.
+        let before = doc.clone();
+        assert!(doc.finish_merge_down(f));
+        canvas.merge_down(f, base, before, None);
+        canvas.render(&gpu, &mut doc, None);
+        assert!(doc.layer(f).is_none());
+        assert_eq!(canvas.read_composite(&gpu).unwrap(), shown);
+        canvas.undo();
+        canvas.render(&gpu, &mut doc, None);
+        assert!(doc.layer(f).is_some());
+        assert_eq!(canvas.read_composite(&gpu).unwrap(), shown);
+        assert_eq!(canvas.read_layer(&gpu, base).unwrap(), colour.repeat((S * S) as usize));
+        canvas.redo();
+        canvas.render(&gpu, &mut doc, None);
+        assert!(doc.layer(f).is_none());
+        assert_eq!(canvas.read_composite(&gpu).unwrap(), shown);
+        assert_drew(&gpu);
+    }
+}
+
+#[test]
 fn a_filter_layer_s_editor_sets_what_its_filter_reads_as_its_table() {
     let Some(gpu) = gpu() else { return };
     let (mut canvas, mut doc, _base, f) = over(&gpu, 16, [200, 100, 50], "t.curves");
