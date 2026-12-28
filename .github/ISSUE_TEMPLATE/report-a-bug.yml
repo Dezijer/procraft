@@ -1,0 +1,41 @@
+name: Something went wrong
+description: Report a problem while drawing or using this fork. No technical knowledge needed.
+title: ""
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve the app! Write in your own words and language. A short report is welcome, even if you cannot repeat the problem. If you can, tell us what happened, how you got there, and what you expected.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+      description: Describe what you saw. You can also paste a screenshot or screen recording here (hide private or personal details first).
+      placeholder: "My brush suddenly stopped painting."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What were you doing just before it happened?
+      description: If you remember, list the actions in order. If you cannot reproduce it, that's okay.
+      placeholder: |
+        1. Open a canvas.
+        2. Select a brush.
+        3. Draw a stroke.
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+      placeholder: "The brush should paint normally."
+    validations:
+      required: false
+  - type: input
+    id: device
+    attributes:
+      label: Device and app version (if you know them)
+      placeholder: "Android tablet, ProCraft Pocket, version..."
+    validations:
+      required: false
