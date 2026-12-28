@@ -1233,6 +1233,7 @@ pub(super) const MESSAGES: &super::Messages = &[
     ("Preferred file format", "Предпочитаемый формат файла"),
     ("Preferred image format", "Предпочитаемый формат изображения"),
     ("Prefs", "Настройки"),
+    ("Preserve pigment", "Сохранять пигмент"),
     ("Pressure", "Нажим"),
     ("Pressure & Smoothing", "Нажим и сглаживание"),
     ("Pressure Minimum", "Минимальный нажим"),

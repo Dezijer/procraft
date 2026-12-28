@@ -585,6 +585,9 @@ pub struct StrokeStyle {
     /// (0..1), its own paint mixed into what it lays and not into what it carries; none thins it
     /// out there, as water does.
     pub body: Option<f32>,
+    /// Native Wet Mix retains the brush's pigment instead of picking up transparency.
+    /// The active layer still mixes normally; the stamp's coverage and opacity still apply.
+    pub keep_pigment: bool,
     /// How the stroke blends into its layer: a blend mode's number (0 is Normal, in the order of
     /// `BlendMode`).
     pub blend: u32,
@@ -682,6 +685,7 @@ impl StrokeStyle {
             blur: 0.0,
             wet_jitter: 0.0,
             body: None,
+            keep_pigment: false,
             blur_jitter: 0.0,
             ..self
         }
@@ -732,6 +736,7 @@ impl StrokeStyle {
             blur: 0.0,
             wet_jitter: 0.0,
             body: None,
+            keep_pigment: false,
             blend: 0,
             blur_jitter: 0.0,
             grain_blend: MULTIPLY_MODE,
@@ -764,6 +769,7 @@ impl StrokeStyle {
         preserve_alpha: bool,
     ) -> StrokeStyle {
         let wet = brush.mixes_wet();
+        let keep_pigment = wet && tool == StrokeTool::Paint && brush.setting("wet_keep_pigment") >= 0.5;
         // a smudge lays down what it picked up, so its blur goes by its own setting, water or not;
         // painting, only wet paint has anything to blur
         let blurs = wet || tool == StrokeTool::Smudge;
@@ -804,8 +810,9 @@ impl StrokeStyle {
             grade: if wet { brush.setting("wet_grade").clamp(-1.0, 1.0) } else { 0.0 },
             blur: if blurs { brush.setting("wet_blur").clamp(0.0, 1.0) } else { 0.0 },
             wet_jitter: if wet { brush.setting("wet_jitter").clamp(0.0, 1.0) } else { 0.0 },
-            body: (wet && brush.setting("wet_body") >= 0.5)
+            body: (wet && !keep_pigment && brush.setting("wet_body") >= 0.5)
                 .then(|| 1.0 - brush.setting("wet_thins").clamp(0.0, 1.0).powi(3)),
+            keep_pigment,
             blend: brush.setting("blend_mode").round().clamp(0.0, BRUSH_BEHIND as f32) as u32,
             blur_jitter: if blurs { brush.setting("wet_blur_jitter").clamp(0.0, 1.0) } else { 0.0 },
             grain_blend: brush.setting("grain_blend").round().clamp(0.0, GRAIN_LINEAR_HEIGHT as f32) as u32,
@@ -3605,12 +3612,13 @@ const WET_STAMP_FLOATS: usize = 32;
 /// the shader's `Dab`): its alpha, transfer, grain turn and shape; its grain's tile size and depth,
 /// press and bleed; where its moving grain is read from and its mirroring; its bounds (as integers);
 /// and whether its moving grain is read mirrored (1 or 0), its dither key (as bits), and
-/// whether it keeps its `body` (1 or 0) and how opaque that is.
+/// its mixing mode (0 legacy, 1 imported `body`, 2 preserve pigment) and how opaque its body is.
 fn wet_stamp(
     u: &SmudgeUniform,
     [pull, mixture, final_mixture]: [f32; 3],
     [r, g, b]: [f32; 3],
     body: Option<f32>,
+    keep_pigment: bool,
 ) -> [f32; WET_STAMP_FLOATS] {
     let int = |v: i32| f32::from_bits(v.cast_unsigned());
     let [x0, y0, x1, y1] = u.bbox;
@@ -3645,7 +3653,7 @@ fn wet_stamp(
         int(y1),
         if u.grain_mirrored != 0 { 1.0 } else { 0.0 },
         f32::from_bits(u.dither),
-        if body.is_some() { 1.0 } else { 0.0 },
+        if keep_pigment { 2.0 } else if body.is_some() { 1.0 } else { 0.0 },
         body.unwrap_or(0.0),
     ]
 }
@@ -13953,7 +13961,7 @@ impl Canvas {
                         ..smudge_uniform(s, style, bbox, size)
                     };
                     if let Some(slot) = list.stamps.get_mut(k) {
-                        *slot = wet_stamp(&uniform, [0.0; 3], [r, g, b], None);
+                        *slot = wet_stamp(&uniform, [0.0; 3], [r, g, b], None, false);
                     }
                     own.push((uniform, bbox));
                 }
@@ -14089,7 +14097,7 @@ impl Canvas {
                         let grade = (style.grade * grade_by).clamp(-1.0, 1.0);
                         // (keeping its body, a stamp's own share of what it lays is the brush's
                         // whatever the pressure, and it lays fainter the less it mixes in)
-                        let (mixture, final_mixture, strength) = if style.body.is_some() {
+                        let (mixture, final_mixture, strength) = if style.body.is_some() && !style.keep_pigment {
                             let own = (1.0 - style.dilution).powf(2.4);
                             (own, 1.0, 1.0 - own * (1.0 - BODY_STRENGTH))
                         } else {
@@ -14103,7 +14111,7 @@ impl Canvas {
                         };
                         uniform.alpha *= strength;
                         if let Some(slot) = list.stamps.get_mut(k) {
-                            *slot = wet_stamp(&uniform, [pull, mixture, final_mixture], [r, g, b], style.body);
+                            *slot = wet_stamp(&uniform, [pull, mixture, final_mixture], [r, g, b], style.body, style.keep_pigment);
                         }
                         own.push((uniform, bbox));
                     }
@@ -25765,6 +25773,26 @@ mod tests {
         canvas.undo();
         canvas.render(&gpu, &mut doc, None);
         assert_eq!(canvas.read_layer(&gpu, id).unwrap(), before);
+    }
+
+    #[test]
+    fn native_keep_pigment_is_opt_in_and_leaves_imported_body_settings_intact() {
+        let mut brush = Brush::round_pen();
+        let style = |b: &Brush, tool| StrokeStyle::for_brush(b, tool, [0.0; 3], 1.0, false);
+        assert!(!style(&brush, StrokeTool::Paint).keep_pigment);
+        brush.set_setting("wet_keep_pigment", 1.0);
+        assert!(!style(&brush, StrokeTool::Paint).keep_pigment); // dry paint
+        brush.set_setting("wet_dilution", 0.5);
+        assert!(style(&brush, StrokeTool::Paint).keep_pigment);
+        assert!(!style(&brush, StrokeTool::Smudge).keep_pigment);
+        brush.set_setting("wet_body", 1.0);
+        brush.set_setting("wet_thins", 0.5);
+        let opted_in = style(&brush, StrokeTool::Paint);
+        assert_eq!(opted_in.body, None);
+        brush.set_setting("wet_keep_pigment", 0.0);
+        let imported = style(&brush, StrokeTool::Paint);
+        assert_eq!(imported.body, Some(0.875));
+        assert!(!imported.keep_pigment);
     }
 
     #[test]

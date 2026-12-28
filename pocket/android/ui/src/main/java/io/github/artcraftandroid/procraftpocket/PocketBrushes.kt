@@ -817,6 +817,7 @@ val POCKET_STUDIO: List<StudioPage> by localized { listOf(
     )),
     StudioPage(tr("Wet Mix"), listOf(StudioSection(tr("Wet mix"), listOf(
         sl("wet_dilution", tr("Dilution")), sl("wet_charge", tr("Charge"), Shown.Charge), sl("wet_attack", tr("Attack")), sl("wet_pull", tr("Pull")), sl("wet_grade", tr("Grade"), Shown.Grade), sl("wet_blur", tr("Blur")),
+        StudioRow.Toggle("wet_keep_pigment", tr("Preserve pigment")),
     )))),
     StudioPage(tr("Color dynamics"), listOf("stamp" to tr("Stamp color jitter"), "stroke" to tr("Stroke color jitter")).map { (p, title) ->
         StudioSection(title, listOf(sl("${p}_hue", tr("Hue")), sl("${p}_saturation", tr("Saturation")), sl("${p}_lightness", tr("Lightness")), sl("${p}_darkness", tr("Darkness")), sl("${p}_secondary", tr("Secondary color"))))

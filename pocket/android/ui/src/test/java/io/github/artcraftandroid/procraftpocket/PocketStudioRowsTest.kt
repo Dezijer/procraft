@@ -74,6 +74,12 @@ class PocketStudioRowsTest {
     }
 
     @Test
+    fun wetMixOffersTheIndependentPigmentToggle() {
+        val pigment = rows("Wet Mix").filterIsInstance<StudioRow.Toggle>().single { it.key == "wet_keep_pigment" }
+        assertEquals("Preserve pigment", pigment.label)
+    }
+
+    @Test
     fun thePagesStandAsMeasured() {
         // Stroke path: its title's baseline 424.7, its rows from 451, their thumbs' middles at 489,
         // 559.33, 629.67, 700 and 770.33

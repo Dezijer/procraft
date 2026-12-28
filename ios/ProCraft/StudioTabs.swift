@@ -167,6 +167,7 @@ private let wetMixTab = StudioTab(name: message("Wet Mix"), icon: PcIcons.studio
         slider("wet_dilution", tr("Dilution")), slider("wet_charge", tr("Charge"), .charge), slider("wet_attack", tr("Attack")),
         slider("wet_pull", tr("Pull")), slider("wet_grade", tr("Grade"), .grade), slider("wet_blur", tr("Blur")),
         slider("wet_blur_jitter", tr("Blur jitter")), slider("wet_jitter", tr("Wetness jitter")),
+        toggle("wet_keep_pigment", tr("Preserve pigment")),
     ]),
 ])
 

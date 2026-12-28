@@ -269,6 +269,7 @@ val STUDIO_TABS: List<StudioTab> by lazy {
                 slider("wet_dilution", tr("Dilution")), slider("wet_charge", tr("Charge"), Shown.CHARGE), slider("wet_attack", tr("Attack")),
                 slider("wet_pull", tr("Pull")), slider("wet_grade", tr("Grade"), Shown.GRADE), slider("wet_blur", tr("Blur")),
                 slider("wet_blur_jitter", tr("Blur jitter")), slider("wet_jitter", tr("Wetness jitter")),
+                toggle("wet_keep_pigment", tr("Preserve pigment")),
             )),
         )),
         StudioTab(message("Color dynamics"), PcIcons.StudioColor, 41.dp, listOf(

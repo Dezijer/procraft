@@ -415,6 +415,7 @@ const PAGES: &[Page] = &[
                 slider("wet_blur", procraft_core::message!("Blur")),
                 slider("wet_blur_jitter", procraft_core::message!("Blur jitter")),
                 slider("wet_jitter", procraft_core::message!("Wetness jitter")),
+                toggle("wet_keep_pigment", procraft_core::message!("Preserve pigment")),
             ],
         }],
     },

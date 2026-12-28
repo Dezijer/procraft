@@ -7770,6 +7770,56 @@ fn wet_paint_keeps_a_stroke_of_stamps_a_display_frame_apart() {
 }
 
 #[test]
+fn wet_keep_pigment_preserves_coverage_without_sampling_the_background() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let stroke = |keep: bool, painted_white: bool, lower_white: bool| {
+        let mut doc = Document::new(128, 64);
+        let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+        if lower_white {
+            canvas.begin_stroke(doc.current(), StrokeStyle::new(StrokeTool::Paint, [1.0; 3], 1.0));
+            canvas.add_stamps(&[Stamp::round(Vec2::new(64.0, 32.0), 80.0, 1.0)]);
+            canvas.end_stroke();
+            doc.add_layer();
+            canvas.render(&gpu, &mut doc, None);
+        }
+        if painted_white {
+            canvas.begin_stroke(doc.current(), StrokeStyle::new(StrokeTool::Paint, [1.0; 3], 1.0));
+            canvas.add_stamps(&(0..64).map(|y| dot(Vec2::new(40.0, y as f32), 10.0)).collect::<Vec<_>>());
+            canvas.end_stroke();
+            canvas.render(&gpu, &mut doc, None);
+        }
+        let mut brush = Brush::round_pen();
+        brush.set_setting("wet_dilution", 0.84);
+        brush.set_setting("wet_pull", 0.8);
+        brush.set_setting("wet_charge", 0.1);
+        brush.set_setting("wet_keep_pigment", if keep { 1.0 } else { 0.0 });
+        let wet = StrokeStyle::for_brush(&brush, StrokeTool::Paint, [1.0, 0.0, 0.0], 1.0, false);
+        assert!(!wet.from_image);
+        canvas.begin_stroke(doc.current(), wet);
+        canvas.add_stamps(&(0..140).map(|i| Stamp {
+            distance: i as f32 * 0.7,
+            time_ms: f64::from(i),
+            ..Stamp::round(Vec2::new(10.0 + i as f32 * 0.7, 32.0), 4.0, 0.5)
+        }).collect::<Vec<_>>());
+        canvas.end_stroke();
+        canvas.render(&gpu, &mut doc, None);
+        canvas.read_layer(&gpu, doc.current()).unwrap()
+    };
+    let plain = stroke(false, false, false);
+    let kept = stroke(true, false, false);
+    let old = pixel(&plain, 128, 100, 32);
+    let new = pixel(&kept, 128, 100, 32);
+    assert!(new[3] > old[3] && new[3] > 210, "old={old:?}, kept={new:?}");
+    assert!(new[0] > 210 && new[1] < 4 && new[2] < 4, "{new:?}");
+    let lower = stroke(true, false, true);
+    assert_eq!(pixel(&lower, 128, 100, 32), new);
+    let white = stroke(true, true, false);
+    let mixed = pixel(&white, 128, 40, 32);
+    assert!(mixed[1] > 100, "actually painted white should still mix: {mixed:?}");
+}
+
+#[test]
 fn wet_paint_thins_over_bare_paper_as_far_as_its_pull_lets_it() {
     let Some(gpu) = gpu() else { return };
     let _check = NoErrors(&gpu);

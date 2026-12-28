@@ -888,7 +888,10 @@ const MOST_PLUGIN_ROW_KEY: usize = 256;
 /// Settings of ours the file format has no key for, kept beside the plugins' rows: a wet stamp keeps
 /// its body where nothing lies under it, and how far its water thins that (0 to 1 each); and a
 /// brush's own speed range (see `speed_straight` in the stroke's speed), screen points a second.
-const OWN_ROWS: [&str; 5] = ["wet_body", "wet_thins", "speed_straight", "speed_from", "speed_full"];
+/// The native Wet Mix mode can separately opt out of pickup from empty space.
+const OWN_ROWS: [&str; 6] = [
+    "wet_body", "wet_thins", "wet_keep_pigment", "speed_straight", "speed_from", "speed_full",
+];
 /// The most one of [`OWN_ROWS`] may be: a speed, screen points a second; any other, 1.
 fn own_row_most(key: &str) -> f32 {
     if matches!(key, "speed_from" | "speed_full") { crate::studio::MOST_SPEED } else { 1.0 }
@@ -1539,6 +1542,7 @@ mod tests {
         brush.set_setting("plugin:org.example.sounds:sound", 7.0);
         brush.set_setting("wet_body", 1.0);
         brush.set_setting("wet_thins", 0.35);
+        brush.set_setting("wet_keep_pigment", 1.0);
         let pictures = Pictures {
             shape_png: b"s",
             grain_png: None,
@@ -1557,6 +1561,7 @@ mod tests {
         assert_eq!(again.setting("plugin:org.example.fill:fill"), 1.0);
         assert_eq!(again.setting("plugin:org.example.sounds:sound"), 7.0);
         assert_eq!((again.setting("wet_body"), again.setting("wet_thins")), (1.0, 0.35));
+        assert_eq!(again.setting("wet_keep_pigment"), 1.0);
         // a brush with none writes none
         let plain = write(&Brush::round_pen(), "", &pictures);
         assert!(!crate::zip::ZipReader::new(&plain).unwrap().names().any(|n| n.ends_with(PLUGIN_ROWS)));
