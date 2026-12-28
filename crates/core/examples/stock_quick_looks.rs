@@ -3,7 +3,7 @@
 use std::{io, path::PathBuf};
 
 use procraft_core::CanvasSession;
-use procraft_engine::zip::{Ready, ZipWriter};
+use procraft_engine::zip::ZipWriter;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let path = std::env::args_os().nth(1).map(PathBuf::from).ok_or_else(|| {
@@ -24,7 +24,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .filter(|png| !png.is_empty())
                 .ok_or_else(|| io::Error::other(format!("could not prepare {}", brush.name)))?;
             let name = format!("{}/{}/QuickLook/Thumbnail.png", brush.set, brush.index);
-            archive.add_ready(&name, Ready::of(&png, false));
+            // These PNGs can still contain substantial redundancy. The usual ZIP writer
+            // deflates when smaller and leaves incompressible entries stored.
+            archive.add(&name, &png);
             count += 1;
         }
     }

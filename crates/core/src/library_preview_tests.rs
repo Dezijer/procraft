@@ -373,14 +373,16 @@ fn the_library_opens_as_it_closed_only_on_the_same_set_of_the_same_library() {
 /// The pictures bundled with a release (the archive kept beside the code, its pictures as they
 /// are), made this build's: what the stock brushes' rows show with no stroke drawn.
 fn bundled_archive() -> Option<&'static procraft_engine::zip::ZipReader<'static>> {
-    use procraft_engine::zip::{Ready, ZipReader, ZipWriter};
+    use procraft_engine::zip::{ZipReader, ZipWriter};
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/brushes/quick-look.zip");
     let kept = std::fs::read(path).ok()?;
     let kept = ZipReader::new(&kept)?;
     let mut archive = ZipWriter::new();
     archive.add("preview-key", env!("PROCRAFT_PREVIEW_KEY").as_bytes());
     for name in kept.names().filter(|n| *n != "preview-key") {
-        archive.add_ready(name, Ready::of(&kept.read(name)?, false));
+        // Use the same compression policy as stock_quick_looks, including inflation in
+        // the timing test below rather than timing stored-only entries.
+        archive.add(name, &kept.read(name)?);
     }
     let bytes: &'static [u8] = Vec::leak(archive.finish());
     Some(Box::leak(Box::new(drawn_previews::drawn_here(bytes)?)))
