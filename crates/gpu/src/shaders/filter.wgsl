@@ -328,6 +328,12 @@ fn fs_chroma(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 // how much ink a halftone screen at `angle` (radians) with cells `pitch` pixels puts at p, for an
 // ink coverage of `ink`
 fn screen_dot(p: vec2<f32>, angle: f32, pitch: f32, ink: f32) -> f32 {
+    // Original fork zero-ink guard: LicenseRef-Dezijer-Fork-Only; see LICENSE-FORK.md.
+    // A zero-radius antialiased dot must not stain a completely ink-free channel.
+    // A tiny residual (e.g. from dot(white, Rec.601)) is still zero ink in RGBA8.
+    if (ink <= 1e-6) {
+        return 0.0;
+    }
     let cs = cos(angle);
     let sn = sin(angle);
     let q = vec2<f32>(p.x * cs + p.y * sn, -p.x * sn + p.y * cs) / pitch;

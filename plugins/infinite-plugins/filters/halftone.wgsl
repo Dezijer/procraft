@@ -15,8 +15,12 @@ fn pixel(colour: vec4<f32>, at: vec2<f32>) -> vec4<f32> {
         let turned = mat2x2<f32>(cos(t), -sin(t), sin(t), cos(t)) * at;
         let cell = fract(turned / period) - 0.5;
         let dist = length(cell) * period;
-        let radius = 0.5 * period * sqrt(amounts[i]) * 1.15;
-        covered[i] = 1.0 - smoothstep(radius - 0.75, radius + 0.75, dist);
+        // Original fork zero-ink guard: LicenseRef-Dezijer-Fork-Only; see LICENSE-FORK.md.
+        // A zero-radius antialiased dot must not stain an ink-free channel.
+        if (amounts[i] > 1e-6) {
+            let radius = 0.5 * period * sqrt(amounts[i]) * 1.15;
+            covered[i] = 1.0 - smoothstep(radius - 0.75, radius + 0.75, dist);
+        }
     }
     let rgb = (1.0 - covered.xyz) * (1.0 - covered.w);
     return vec4<f32>(rgb, colour.a);
