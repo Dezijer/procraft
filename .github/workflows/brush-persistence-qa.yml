@@ -1,0 +1,35 @@
+name: Brush library persistence QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [fork/integration-mobile-art]
+    paths: [.github/workflows/brush-persistence-qa.yml, crates/core/tests/brush_source_roundtrip_audit.rs, crates/core/tests/brush_opaque_archive_persistence.rs]
+permissions:
+  contents: read
+concurrency:
+  group: brush-persistence-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  persistence:
+    name: CanvasSession brush roundtrip tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      WGPU_BACKEND: vulkan
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.99.0'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: artist-functional-qa
+      - name: Install software Vulkan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+      - name: Run brush roundtrip and persistence checks
+        run: cargo test --locked -p procraft-core --test brush_opaque_archive_persistence --test brush_source_roundtrip_audit
