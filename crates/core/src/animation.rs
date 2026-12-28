@@ -742,7 +742,9 @@ pub struct PlayStep {
 /// ping-pong).
 #[uniffi::export]
 pub fn animation_next_step(playback: AnimationPlayback, len: u32, at: u32, step: i32) -> Option<PlayStep> {
-    let step = if step < 0 { -1 } else { 1 };
+    // Only Ping-Pong plays backwards. Switching playback modes while descending must
+    // resume forward motion, or Loop keeps returning frame zero and One Shot stops there.
+    let step = if playback == AnimationPlayback::PingPong && step < 0 { -1 } else { 1 };
     let next = i64::from(at) + i64::from(step);
     if (0..i64::from(len)).contains(&next) {
         return Some(PlayStep { at: u32::try_from(next).ok()?, step });
@@ -917,6 +919,25 @@ mod tests {
             shown.push(at);
         }
         shown
+    }
+
+    #[test]
+    fn changing_playback_modes_while_descending_resumes_in_the_new_direction() {
+        use AnimationPlayback::{Loop, OneShot, PingPong};
+        let at = |at, step| Some(PlayStep { at, step });
+        let descending = animation_next_step(PingPong, 4, 3, 1).unwrap();
+        assert_eq!(Some(descending), at(2, -1));
+        for mode in [Loop, OneShot] {
+            assert_eq!(animation_next_step(mode, 4, descending.at, descending.step), at(3, 1));
+        }
+        assert_eq!(animation_next_step(Loop, 4, 3, 1), at(0, 1));
+        assert_eq!(animation_next_step(Loop, 4, 0, -1), at(1, 1));
+        assert_eq!(animation_next_step(OneShot, 4, 3, 1), None);
+        // The forward-only modes can change to Ping-Pong at the end without a skipped frame.
+        for mode in [Loop, OneShot] {
+            let forward = animation_next_step(mode, 4, 2, 1).unwrap();
+            assert_eq!(animation_next_step(PingPong, 4, forward.at, forward.step), at(2, -1));
+        }
     }
 
     #[test]

@@ -254,6 +254,18 @@ fn animation(a: &Object<'_>, holds: Vec<(LayerId, u32)>) -> Option<crate::animat
     let d = Animation::default();
     let (before, after) =
         if a.bool("coloredSkins").unwrap_or(false) { ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]) } else { (d.before, d.after) };
+    // ProCraft's exact custom tints are optional extension fields. Old archives still
+    // use coloredSkins, as before; readers that ignore our fields get its legacy palette.
+    // Fork-specific metadata addition; see LICENSE-FORK.md.
+    let tint = |key, fallback| {
+        a.data(key)
+            .filter(|bytes| bytes.len() == 16)
+            .and_then(floats4)
+            .filter(|rgba| rgba.iter().all(|v| v.is_finite()))
+            .map_or(fallback, |[r, g, b, _]| [r, g, b].map(|v| v.clamp(0.0, 1.0)))
+    };
+    let before = tint("ProCraftOnionSkinBefore", before);
+    let after = tint("ProCraftOnionSkinAfter", after);
     Some(Animation {
         fps: a.int("frameRate").and_then(|f| u32::try_from(f).ok()).filter(|f| (1..=60).contains(f)).unwrap_or(d.fps),
         // one when the file doesn't say
@@ -981,10 +993,16 @@ fn write_into<W: std::io::Write>(e: &Export<'_>, zip: &mut ZipWriter<W>) {
         crate::animation::Playback::Loop => 1,
         crate::animation::Playback::PingPong => 2,
     };
+    let tint_data = |[r, g, b]: [f32; 3]| Value::Data([r, g, b, 1.0].into_iter().flat_map(f32::to_le_bytes).collect());
     let animation = b.object(
         &["ValkyrieDocumentAnimation", "NSObject"],
         vec![
             ("animationMode", Value::Int(mode)),
+            ("coloredSkins", Value::Bool(a.before != [0.0; 3] || a.after != [0.0; 3])),
+            // ProCraft-specific extension fields hold exact custom colors; legacy
+            // readers can continue using the conventional coloredSkins switch.
+            ("ProCraftOnionSkinBefore", tint_data(a.before)),
+            ("ProCraftOnionSkinAfter", tint_data(a.after)),
             ("frameRate", Value::Int(i64::from(a.fps))),
             ("onionSkinCount", Value::Int(i64::from(a.onion_frames))),
             ("onionSkinOpacity", Value::Real(f64::from(a.onion_opacity))),
@@ -1993,6 +2011,18 @@ mod tests {
         let kinds = |d: &Document| d.layers().iter().map(|l| l.kind).collect::<Vec<_>>();
         assert_eq!(kinds(&back.document), kinds(&doc));
         assert!(back.document.contents(back.document.layers().last().unwrap().id).is_empty());
+    }
+
+    #[test]
+    fn legacy_onion_skin_switch_still_supplies_the_conventional_palette() {
+        let mut builder = Builder::new();
+        let root = builder.object(
+            &["ValkyrieDocumentAnimation", "NSObject"],
+            vec![("animationMode", Value::Int(1)), ("coloredSkins", Value::Bool(true))],
+        );
+        let archive = Archive::read(&builder.finish(root)).unwrap();
+        let settings = animation(&archive.root().unwrap(), Vec::new()).unwrap();
+        assert_eq!((settings.before, settings.after), ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]));
     }
 
     #[test]

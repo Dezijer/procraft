@@ -1,7 +1,7 @@
 //! Animation Assist: the canvas's top-level layers and groups as the frames of an animation, how
 //! it plays, and how the frames around the current one show while drawing (onion skins).
 
-use crate::document::{Document, LayerId};
+use crate::document::{Document, LayerId, LayerKind};
 
 /// How playing goes on after the last frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -120,6 +120,11 @@ pub fn played(a: Option<&Animation>, count: usize) -> std::ops::Range<usize> {
 /// The frame holding the current layer.
 pub fn current_frame(doc: &Document) -> Option<usize> {
     let mut id = doc.current();
+    // A mask is attached to a paint layer, not itself a frame. Resolve the owner before
+    // walking groups; a top-level mask otherwise has no group and loses the current frame.
+    if let Some(owner) = doc.layer(id).filter(|l| l.kind == LayerKind::Mask).and_then(|l| l.parent) {
+        id = owner;
+    }
     // up to the top level
     for _ in 0..64 {
         match doc.group_of(id) {
