@@ -60,6 +60,19 @@ class BrushCursorTest {
         assertEquals(37.5f, cursorRingRadius(37.5f), 0f)
     }
 
+    // Keep a cursor outline if the stamp is too small to draw, even on a fill-only brush.
+    @Test
+    fun aSubpixelFillMustNotHideTheOnlyVisibleOutline() {
+        assertEquals(CursorLines.CONTRAST, cursorLines(CursorStyle.BRUSH, 0,
+            filled = hoverFillReplacesOutline(hasStamp = true, radius = 0.8f, painted = 0.8f)))
+        assertEquals(CursorLines.NONE, cursorLines(CursorStyle.BRUSH, 0,
+            filled = hoverFillReplacesOutline(hasStamp = true, radius = 1f, painted = 0.8f)))
+        assertEquals(CursorLines.CONTRAST, cursorLines(CursorStyle.BRUSH, 0,
+            filled = hoverFillReplacesOutline(hasStamp = false, radius = 3f, painted = 0.8f)))
+        assertEquals(CursorLines.CONTRAST, cursorLines(CursorStyle.BRUSH, 0,
+            filled = hoverFillReplacesOutline(hasStamp = true, radius = 3f, painted = 0.09f)))
+    }
+
     @Test
     fun theStyleChosenForEveryBrushGoesOverTheBrushsOwn() {
         for (outline in 0..2) for (filled in listOf(false, true)) {

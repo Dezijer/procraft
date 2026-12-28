@@ -792,7 +792,7 @@ fun BrushCursor(vm: CanvasViewModel) {
     val fillR = vm.cursorRadius * look.size.coerceIn(0f, 1f)
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
         // the stamp under the outline, turned as the stamps are
-        if (fill != null && fillR >= 1f && strength > 0f) {
+        if (fill != null && fillR >= CURSOR_FILL_LEAST && strength > 0f) {
             rotate(Math.toDegrees(turn.toDouble()).toFloat(), pivot = at) {
                 drawImage(
                     fill,
@@ -835,7 +835,7 @@ fun BrushCursor(vm: CanvasViewModel) {
         // (a fill at the faintest opacities is as good as none: the lines show with it; whether
         // it fills is what the brush paints, not how far it has faded in, so the lines don't
         // come and go as it does)
-        if (lines > 0f) when (cursorLines(style, vm.cursorOutline, filled = fill != null && painted >= CURSOR_FILL_SEEN)) {
+        if (lines > 0f) when (cursorLines(style, vm.cursorOutline, filled = hoverFillReplacesOutline(fill != null, fillR, painted))) {
             CursorLines.NONE -> Unit
             CursorLines.CONTRAST -> edged(Color.Black, 1.dp.toPx(), Color.White)
             CursorLines.COLOUR -> edged(paint, 1.5.dp.toPx(), Color(0x99FFFFFF))
@@ -849,6 +849,13 @@ internal fun <T> hoverStamp(stamp: T?, hovering: Boolean, allowFill: Boolean): T
 
 /** A hover fill drawn at least this strong (the brush's opacity) shows by itself. */
 private const val CURSOR_FILL_SEEN = 0.1f
+
+/** A fill smaller than the drawing threshold cannot replace the outline, however opaque. */
+private const val CURSOR_FILL_LEAST = 1f
+
+// Fork-specific addition only: LicenseRef-Dezijer-Fork-Only; see LICENSE-FORK.md.
+internal fun hoverFillReplacesOutline(hasStamp: Boolean, radius: Float, painted: Float): Boolean =
+    hasStamp && radius >= CURSOR_FILL_LEAST && painted >= CURSOR_FILL_SEEN
 
 /** The brush cursor's light edge, how wide (dp): beside its line, outside it. */
 private const val CURSOR_EDGE = 1f
