@@ -1,4 +1,6 @@
 pub(super) const MESSAGES: &super::Messages = &[
+    ("Saved to Library", "நூலகத்தில் சேமிக்கப்பட்டது"),
+    ("Save to Library", "நூலகத்தில் சேமி"),
     (
         "Community plugins are off. Turn off Restricted mode to use them.",
         "சமூகச் செருகுநிரல்கள் அணைக்கப்பட்டுள்ளன. அவற்றைப் பயன்படுத்த, கட்டுப்படுத்தப்பட்ட பயன்முறையை அணைக்கவும்.",

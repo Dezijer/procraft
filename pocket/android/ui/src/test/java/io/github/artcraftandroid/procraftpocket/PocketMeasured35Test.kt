@@ -62,7 +62,7 @@ class PocketMeasured35Test {
         val library = body("PocketBrushes.kt", "private fun LibraryPage(")
         assertTrue(library.contains("InnerBack(renaming || swiped != null, vm) { if (renaming) renaming = false else swiped = null }"))
         // the Shape/Grain editor over the studio: its library, then Cancel (Back closed the studio, keeping it)
-        val sourceEditor = body("PocketSource.kt", "fun SourceEditor(session: CanvasSession, kind: SourceKind, close: (Boolean) -> Unit) {")
+        val sourceEditor = body("PocketSource.kt", "fun SourceEditor(")
         assertTrue(sourceEditor.contains("InnerBack(true) { if (library) library = false else close(false) }"))
         // Selection's and Transform's pages give their tools back
         val selection = body("PocketTools.kt", "fun SelectionSheet(vm: PocketViewModel, session: CanvasSession) {")

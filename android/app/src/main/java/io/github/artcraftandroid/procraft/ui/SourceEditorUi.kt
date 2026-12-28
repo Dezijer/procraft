@@ -1,11 +1,18 @@
 package io.github.artcraftandroid.procraft.ui
 
+import io.github.artcraftandroid.procraft.sources.SourceShelf
+import io.github.artcraftandroid.procraft.sources.UserBrushSources
+import io.github.artcraftandroid.procraft.sources.sourceActions
+import io.github.artcraftandroid.procraft.sources.sourceAttempt
+import androidx.compose.ui.platform.LocalContext
 import io.github.artcraftandroid.procraft.tr
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -91,6 +98,7 @@ fun SourceEditor(vm: CanvasViewModel) {
     val kind = vm.sourceEditing ?: return
     val grain = kind != SourceKind.SHAPE
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     // the image as edited here (empty: the round tip, or white all over), and the shipped one it is if it is one
     var image by remember(kind) { mutableStateOf(vm.studioSourcePixels(kind)) }
     var shipped by remember(kind) { mutableStateOf<Int?>(null) }
@@ -108,6 +116,19 @@ fun SourceEditor(vm: CanvasViewModel) {
     fun repeated(pixels: ByteArray): ByteArray =
         vm.repeatSource(pixels, 1f + scale * 3f, rotate * 360f, overlap, hardness, mirror, pyramid)
     fun result(): ByteArray = if (repeating && image.isNotEmpty()) repeated(image) else image
+    // Capture an immutable version of the edit before its full-size repeat runs in the worker.
+    val actions = sourceActions(grain, vm.studioName, remember(image, repeating, scale, rotate, overlap, hardness, mirror, pyramid) {
+        val raw = image
+        val applyRepeat = repeating
+        val factor = 1f + scale * 3f
+        val degrees = rotate * 360f
+        val edge = overlap
+        val strength = hardness
+        val reflect = mirror
+        val blend = pyramid
+        { if (applyRepeat && raw.isNotEmpty()) vm.repeatSource(raw, factor, degrees, edge, strength, reflect, blend) else raw }
+    })
+    val canSave = (kind == SourceKind.SHAPE || kind == SourceKind.GRAIN) && image.isNotEmpty()
     // Auto repeat shows on the small image, quick enough to follow the sliders; the tick makes it at full size
     val small = remember(image, repeating) { if (repeating) vm.smallSource(image) else image }
     val shown = remember(small, repeating, scale, rotate, overlap, hardness, mirror, pyramid) {
@@ -174,14 +195,16 @@ fun SourceEditor(vm: CanvasViewModel) {
             ) {
                 Row(Modifier.height(43.dp).clip(CircleShape).background(CapsuleFill).border(1.dp, CapsuleEdge, CircleShape), verticalAlignment = Alignment.CenterVertically) {
                     Box {
-                        CapsuleButton(tr("Import"), 71) { importing = true }
-                        ImportMenu(importing, onDismiss = { importing = false }) { choice ->
+                        CapsuleButton(if (canSave) tr("Options") else tr("Import"), 71) { importing = true }
+                        ImportMenu(importing, canSave, onDismiss = { importing = false }) { choice ->
                             importing = false
                             when (choice) {
                                 0 -> photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                 1 -> file.launch(arrayOf("image/*"))
                                 2 -> library = true
-                                else -> scope.launch { take(vm.pastedSource()) }
+                                3 -> scope.launch { take(vm.pastedSource()) }
+                                4 -> actions.export()
+                                5 -> actions.save()
                             }
                         }
                     }
@@ -204,7 +227,14 @@ fun SourceEditor(vm: CanvasViewModel) {
                 onScale = { scale = it }, onRotate = { rotate = it }, onOverlap = { overlap = it }, onHardness = { hardness = it },
                 onMirror = { mirror = it }, onPyramid = { pyramid = it },
             )
-            if (library) SourceLibrary(vm, grain, onPick = { picked = it }) {
+            if (library) SourceLibrary(vm, grain, actions.shelf, onPick = { picked = it }, onUserPick = { entry ->
+                scope.launch {
+                    sourceAttempt(context, tr("This picture couldn't be used.")) {
+                        take(actions.shelf.read(grain, entry))
+                        library = false
+                    }
+                }
+            }) {
                 picked = null
                 library = false
             }
@@ -234,7 +264,7 @@ private fun CapsuleButton(label: String, width: Int, on: Boolean = false, onClic
 
 /** Where the image can come from, in a light popover under Import. */
 @Composable
-private fun ImportMenu(open: Boolean, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+private fun ImportMenu(open: Boolean, canSave: Boolean, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     MenuPresence(open, androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)) { look ->
         // under Import, its arrow pointing up at it
@@ -245,7 +275,7 @@ private fun ImportMenu(open: Boolean, onDismiss: () -> Unit, onPick: (Int) -> Un
             properties = PopupProperties(focusable = true),
         ) {
             Popover(320.dp, 160.dp, look, fill = Pc.LightPanel, corner = 24.dp, side = ArrowSide.TOP) {
-                Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
                     Text(tr("Image source options"), color = Pc.LightText, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 12.dp))
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Pc.LightRow)) {
                         MenuRow(PcIcons.SourcePhotoFill, tr("Import a photo"), iconSize = 30.dp) { onPick(0) }
@@ -257,6 +287,10 @@ private fun ImportMenu(open: Boolean, onDismiss: () -> Unit, onPick: (Int) -> Un
                     Spacer(Modifier.height(20.dp))
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Pc.LightRow)) {
                         MenuRow(PcIcons.TextPaste, tr("Paste"), iconSize = 40.dp) { onPick(3) }
+                        if (canSave) {
+                            MenuRow(PcIcons.SaveLoad, tr("Save to Gallery")) { onPick(4) }
+                            MenuRow(PcIcons.SourceBooksFill, tr("Save to Library")) { onPick(5) }
+                        }
                     }
                 }
             }
@@ -354,10 +388,16 @@ private fun SimpleSlider(value: Float, onChange: (Float) -> Unit, modifier: Modi
  * their names under them). A pick of the other kind than the one being edited isn't taken.
  */
 @Composable
-private fun SourceLibrary(vm: CanvasViewModel, grain: Boolean, onPick: (Int) -> Unit, onCancel: () -> Unit) {
+private fun SourceLibrary(vm: CanvasViewModel, grain: Boolean, shelf: SourceShelf, onPick: (Int) -> Unit, onUserPick: (UserBrushSources.Entry) -> Unit, onCancel: () -> Unit) {
+    val context = LocalContext.current
     var showGrains by remember { mutableStateOf(grain) }
     var query by remember { mutableStateOf("") }
     val tab = showGrains
+    val custom by produceState(emptyList<UserBrushSources.Entry>(), shelf, tab) {
+        value = emptyList()
+        value = sourceAttempt(context, tr("This picture couldn't be used.")) { shelf.list(tab) }.orEmpty()
+    }
+    val matching = custom.filter { it.name.contains(query.trim(), ignoreCase = true) }
     val all = if (tab) vm.studioGrainLibrary else vm.studioShapeLibrary
     val shown = all.withIndex().filter { query.isBlank() || it.value.contains(query.trim(), ignoreCase = true) }
     // over the whole window, the studio's pages dimmed too, the sheet in the window's middle
@@ -399,6 +439,18 @@ private fun SourceLibrary(vm: CanvasViewModel, grain: Boolean, onPick: (Int) -> 
                 flingBehavior = rememberScrollFling(),
                 overscrollEffect = rememberScrollEdges(),
             ) {
+                items(matching.size, key = { k -> "$tab:user:${matching[k].id}" }) { k ->
+                    val entry = matching[k]
+                    val image by produceState<ImageBitmap?>(null, tab, entry.id) {
+                        value = sourceAttempt(context, tr("This picture couldn't be used.")) { shelf.thumbnail(tab, entry) }
+                    }
+                    Column(Modifier.width(147.dp).tap { if (tab == grain) onUserPick(entry) }) {
+                        Box(Modifier.size(147.dp, 146.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black).border(1.dp, LibraryEdge, RoundedCornerShape(8.dp))) {
+                            image?.let { Image(it, entry.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                        }
+                        Text(entry.name, color = LibraryTitle, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 3.dp, top = 5.dp).height(21.dp))
+                    }
+                }
                 items(shown.size, key = { k -> "$tab:${shown[k].index}" }) { k ->
                     val (i, name) = shown[k]
                     val image by produceState<ImageBitmap?>(null, tab, i) {

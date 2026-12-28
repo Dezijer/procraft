@@ -1,4 +1,6 @@
 pub(super) const MESSAGES: &super::Messages = &[
+    ("Saved to Library", "已儲存到資料庫"),
+    ("Save to Library", "儲存到資料庫"),
     ("Community plugins are off. Turn off Restricted mode to use them.", "社群外掛已關閉。關閉受限模式即可使用。"),
     (
         "Restricted mode is on, so community plugins don't run. Turn it off at the top of this page to use this one.",

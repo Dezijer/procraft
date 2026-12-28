@@ -1,4 +1,6 @@
 pub(super) const MESSAGES: &super::Messages = &[
+    ("Saved to Library", "ライブラリに保存しました"),
+    ("Save to Library", "ライブラリに保存"),
     (
         "Community plugins are off. Turn off Restricted mode to use them.",
         "コミュニティプラグインはオフです。使うには制限モードを無効にしてください。",

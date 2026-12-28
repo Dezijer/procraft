@@ -1,4 +1,6 @@
 pub(super) const MESSAGES: &super::Messages = &[
+    ("Saved to Library", "Salvo na biblioteca"),
+    ("Save to Library", "Salvar na biblioteca"),
     (
         "Community plugins are off. Turn off Restricted mode to use them.",
         "Os plugins da comunidade estão desativados. Desative o modo restrito para usá-los.",

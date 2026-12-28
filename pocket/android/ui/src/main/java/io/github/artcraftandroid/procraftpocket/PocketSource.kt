@@ -1,6 +1,9 @@
 package io.github.artcraftandroid.procraftpocket
 
 import io.github.artcraftandroid.procraft.canvas.uprightPicture
+import io.github.artcraftandroid.procraft.sources.UserBrushSources
+import io.github.artcraftandroid.procraft.sources.sourceActions
+import io.github.artcraftandroid.procraft.sources.sourceAttempt
 import io.github.artcraftandroid.procraft.tr
 import android.graphics.Bitmap
 import android.net.Uri
@@ -56,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.core.CanvasSession
+import io.github.artcraftandroid.procraft.core.CanvasSessionInterface
 import io.github.artcraftandroid.procraft.core.SourceKind
 import io.github.artcraftandroid.procraft.core.curveSamples
 import io.github.artcraftandroid.procraft.core.studioLibraryImage
@@ -220,12 +224,18 @@ fun greyFrom(bitmap: Bitmap, side: Int = SOURCE_SIDE): ByteArray {
  * Import a photo, Source Library and Invert. Done gives the brush the picture.
  */
 @Composable
-fun SourceEditor(session: CanvasSession, kind: SourceKind, close: (Boolean) -> Unit) {
+fun SourceEditor(
+    session: CanvasSessionInterface, kind: SourceKind, brushName: String,
+    stockNames: (Boolean) -> List<String> = ::studioSourceLibrary,
+    close: (Boolean) -> Unit,
+) {
     val c = LocalPocketColors.current
     val grain = kind == SourceKind.GRAIN
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var working by remember { mutableStateOf(session.studioSourcePicture(kind).takeIf { it.isNotEmpty() } ?: session.studioSource(kind)) }
+    val current = working
+    val actions = sourceActions(grain, brushName) { current }
     var library by remember { mutableStateOf(false) }
     // Back: the source library gives the buttons back, then the editor goes as Cancel (the studio stays)
     InnerBack(true) { if (library) library = false else close(false) }
@@ -241,7 +251,10 @@ fun SourceEditor(session: CanvasSession, kind: SourceKind, close: (Boolean) -> U
     }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     BoxWithConstraints(Modifier.fillMaxSize().background(c.sheet).clickable(enabled = false) {}) {
-        val side = maxWidth - 32.dp
+        // Leave room for both rows of actions on a small/landscape screen, rather than
+        // positioning them a whole screen width below the title.
+        val bodyWidth = (maxWidth - 32.dp).coerceAtLeast(1.dp)
+        val side = minOf(bodyWidth, (maxHeight - top - 180.dp).coerceAtLeast(1.dp))
         Row(Modifier.offset(16.dp, top + 4.dp).width(maxWidth - 32.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (grain) tr("Grain Editor") else tr("Shape Editor"), Modifier.weight(1f), color = c.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = PocketSize.TitleTracking, maxLines = 1)
             Box(Modifier.height(40.dp).clip(CircleShape).background(c.capsule).clickable { close(false) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
@@ -254,20 +267,42 @@ fun SourceEditor(session: CanvasSession, kind: SourceKind, close: (Boolean) -> U
             }
         }
         val pictureTop = top + 60.dp
-        Box(Modifier.offset(16.dp, pictureTop).size(side).clip(SmoothCornerShape(16.dp)).background(Color.Black)) {
+        Box(Modifier.offset((maxWidth - side) / 2, pictureTop).size(side).clip(SmoothCornerShape(16.dp)).background(Color.Black)) {
             picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
         }
         val below = pictureTop + side + 16.dp
         if (library) {
-            val names = remember(grain) { studioSourceLibrary(grain) }
+            val custom by produceState(emptyList<UserBrushSources.Entry>(), grain, actions.shelf) {
+                value = sourceAttempt(context, tr("This picture couldn't be used.")) { actions.shelf.list(grain) }.orEmpty()
+            }
+            val names = remember(grain) { stockNames(grain) }
             LazyVerticalGrid(
-                GridCells.Fixed(4), Modifier.offset(16.dp, below).width(side).height(maxHeight - below - 16.dp),
+                GridCells.Fixed(4), Modifier.offset(16.dp, below).width(bodyWidth).height(maxHeight - below - 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                items(custom.size, key = { i -> "user:${custom[i].id}" }) { i ->
+                    val entry = custom[i]
+                    val thumb by produceState<ImageBitmap?>(null, entry.id, grain) {
+                        value = sourceAttempt(context, tr("This picture couldn't be used.")) { actions.shelf.thumbnail(grain, entry) }
+                    }
+                    Box(
+                        Modifier.size((bodyWidth - 24.dp) / 4).clip(SmoothCornerShape(9.dp)).background(Color.Black).clickable {
+                            scope.launch {
+                                sourceAttempt(context, tr("This picture couldn't be used.")) {
+                                    working = actions.shelf.read(grain, entry)
+                                    library = false
+                                }
+                            }
+                        },
+                    ) {
+                        thumb?.let { Image(it, entry.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                        Text(entry.name, Modifier.align(Alignment.BottomStart).background(Color.Black.copy(alpha = 0.6f)).padding(2.dp), color = Color.White, fontSize = 11.sp, maxLines = 1)
+                    }
+                }
                 itemsIndexed(names) { i, name ->
                     val thumb by produceState<ImageBitmap?>(null, i) { value = withContext(Dispatchers.IO) { greyPicture(studioLibraryImage(grain, i.toUInt(), false)) } }
                     Box(
-                        Modifier.size((side - 24.dp) / 4).clip(SmoothCornerShape(9.dp)).background(Color.Black).clickable {
+                        Modifier.size((bodyWidth - 24.dp) / 4).clip(SmoothCornerShape(9.dp)).background(Color.Black).clickable {
                             working = studioLibraryImage(grain, i.toUInt(), true)
                             library = false
                         },
@@ -277,7 +312,14 @@ fun SourceEditor(session: CanvasSession, kind: SourceKind, close: (Boolean) -> U
                 }
             }
         } else {
-            Row(Modifier.offset(16.dp, below).width(side), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (working.isNotEmpty()) Row(Modifier.offset(16.dp, below + 46.dp).width(bodyWidth), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((label, act) in listOf(tr("Save to Library") to actions.save, tr("Save to Gallery") to actions.export)) {
+                    Box(Modifier.weight(1f).height(40.dp).clip(CircleShape).background(c.capsule).clickable(onClick = act), contentAlignment = Alignment.Center) {
+                        Text(label, color = c.title, fontSize = 14.sp, maxLines = 1)
+                    }
+                }
+            }
+            Row(Modifier.offset(16.dp, below).width(bodyWidth), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((label, act) in listOf<Pair<String, () -> Unit>>(
                     tr("Import a photo") to { runCatching { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; Unit },
                     tr("Source Library") to { library = true },

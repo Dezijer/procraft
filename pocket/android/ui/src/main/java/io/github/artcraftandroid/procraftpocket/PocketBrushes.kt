@@ -962,7 +962,7 @@ fun BrushStudio(vm: PocketViewModel, session: CanvasSession) {
         StudioPagePane(pages[page], maxWidth, maxHeight) { row -> StudioControl(vm, row, values, session, tick, typedName, { editing = it }) { tick++ } }
         // the line under the drawing pad, over the pages as they scroll
         Box(Modifier.offset(PocketSize.StudioPaneX, StudioDividerTop).width(maxWidth - PocketSize.StudioPaneX).height(1.dp).background(s.divider))
-        editing?.let { kind -> SourceEditor(session, kind) { kept -> editing = null; if (kept) tick++ } }
+        editing?.let { kind -> SourceEditor(session, kind, typedName.value) { kept -> editing = null; if (kept) tick++ } }
     }
 }
 

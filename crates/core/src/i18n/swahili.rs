@@ -1,4 +1,6 @@
 pub(super) const MESSAGES: &super::Messages = &[
+    ("Saved to Library", "Imehifadhiwa kwenye maktaba"),
+    ("Save to Library", "Hifadhi kwenye maktaba"),
     (
         "Community plugins are off. Turn off Restricted mode to use them.",
         "Programu jalizi za jumuiya zimezimwa. Zima hali yenye vizuizi ili uzitumie.",
