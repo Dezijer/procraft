@@ -8,7 +8,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TAG="${1:?usage: update.sh <tag of a release, such as v0.0.9-beta>}"
 VERSION="${TAG#v}"
-SUMS="$(curl -fsSL "https://github.com/bearcraft-studios/procraft/releases/download/$TAG/SHA256SUMS.txt")"
+SUMS="$(curl -fsSL "https://github.com/Dezijer/procraft/releases/download/$TAG/SHA256SUMS.txt")"
 
 # the SHA-256 of that release's archive for <arch>
 sum() {
