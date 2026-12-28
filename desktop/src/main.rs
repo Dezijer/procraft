@@ -30,6 +30,7 @@ mod custom_canvas;
 mod drawn;
 mod edit_layout;
 mod export_card;
+mod export_recovery;
 mod files;
 mod filter_list;
 #[cfg(target_os = "macos")]

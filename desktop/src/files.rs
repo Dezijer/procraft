@@ -1314,7 +1314,7 @@ pub fn share_pdf(
     );
     write_meanwhile(false, move || {
         let count = list.len() as f32;
-        let written = (|| -> Result<bool, String> {
+        let write = || -> Result<bool, String> {
             let book = procraft_core::PdfBook::create(path, quality).map_err(|e| e.to_string())?;
             for (i, a) in list.iter().enumerate() {
                 // left unfinished, the book leaves nothing
@@ -1335,7 +1335,8 @@ pub fn share_pdf(
             }
             book.finish().map_err(|e| e.to_string())?;
             Ok(true)
-        })();
+        };
+        let written = crate::export_recovery::gallery_attempt(write, || open.opened(None));
         match written {
             Ok(made) => exporting.ended(made),
             Err(e) => {
@@ -1395,16 +1396,16 @@ fn write_artwork_open(
     pdf_quality: u8,
     open: &OpenToExport,
 ) -> Result<(), String> {
-    let path = path.to_owned();
-    // a model's artwork whole, as sharing it open does: a package would leave the model out
-    if format == Format::Procraft
-        && procraft_core::share_model_artwork(a.dir.clone(), path.clone()).map_err(|e| e.to_string())?
-    {
-        return Ok(());
-    }
-    let s = CanvasSession::open(a.dir.clone()).map_err(|e| e.to_string())?;
-    open.opened(Some(&s));
-    let written = (|| {
+    let write = || {
+        let path = path.to_owned();
+        // a model's artwork whole, as sharing it open does: a package would leave the model out
+        if format == Format::Procraft
+            && procraft_core::share_model_artwork(a.dir.clone(), path.clone()).map_err(|e| e.to_string())?
+        {
+            return Ok(());
+        }
+        let s = CanvasSession::open(a.dir.clone()).map_err(|e| e.to_string())?;
+        open.opened(Some(&s));
         if !s.prepare_offscreen() {
             return Err(tr("There's no GPU device to draw it with.").to_owned());
         }
@@ -1419,9 +1420,8 @@ fn write_artwork_open(
             _ => s.export_png(path),
         }
         .map_err(|e| e.to_string())
-    })();
-    open.opened(None);
-    written
+    };
+    crate::export_recovery::gallery_attempt(write, || open.opened(None))
 }
 
 /// What an artwork dragged out of the gallery becomes, by Drag and Drop export's preferred file
