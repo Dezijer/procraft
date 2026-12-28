@@ -565,6 +565,7 @@ extension ActionsPanel {
             return [
                 [
                     .toggle(tr("Show 2D texture"), on: scene.flat, change: { scene.setFlat($0) }),
+                    .toggle(tr("Mirror paint and eraser (model X)"), on: scene.modelMirrorPaintX, change: shown ? { scene.setModelMirrorPaintX($0) } : nil),
                     .toggle(tr("Paint through mesh"), on: scene.paintThrough, change: shown ? { scene.setPaintThrough($0) } : nil),
                     .act(tr("Edit lighting & environment"), action: shown ? { scene.openStudio() } : nil),
                 ],

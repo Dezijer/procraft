@@ -583,6 +583,7 @@ pub(crate) struct Scene {
     filtered: Vec<Option<(u64, bool)>>,
     /// Strokes reach every surface under them, not only the nearest.
     paint_through: bool,
+    mirror_paint_x: bool,
     /// The current texture set is shown flat, as a canvas, in place of the model.
     flat: bool,
     /// An environment to light the model by, waiting for the next frame to be set up.
@@ -920,6 +921,7 @@ impl Scene {
             carried_at: None,
             filtered: Vec::new(),
             paint_through: false,
+            mirror_paint_x: false,
             flat: false,
             environment: None,
             environment_name: None,
@@ -1399,6 +1401,17 @@ impl CanvasSession {
     /// nearest.
     pub fn paint_through(&self) -> bool {
         self.shared.lock().scene.as_ref().is_some_and(|s| s.paint_through)
+    }
+
+    /// Ordinary paint and eraser strokes have a reflected copy on the model, not on the UV sheet.
+    pub fn model_mirror_paint_x(&self) -> bool {
+        self.shared.lock().scene.as_ref().is_some_and(|s| s.mirror_paint_x)
+    }
+
+    pub fn set_model_mirror_paint_x(&self, on: bool) {
+        if let Some(scene) = self.shared.lock().scene.as_mut() {
+            scene.mirror_paint_x = on;
+        }
     }
 
     /// Lights the model by the environment `name` whose panorama is `hdr` (a Radiance `.hdr`)
@@ -2493,6 +2506,8 @@ pub(crate) struct SavedModel {
     extension: String,
     #[serde(default)]
     paint_through: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    mirror_paint_x: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     environment: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2634,6 +2649,7 @@ impl State {
                 orbit,
                 extension: scene.source.extension.clone(),
                 paint_through: scene.paint_through,
+                mirror_paint_x: scene.mirror_paint_x,
                 environment: scene.environment_name.clone(),
                 exposure: (scene.exposure != 1.0).then_some(scene.exposure),
                 environment_shown: (!scene.environment_shown).then_some(false),
@@ -2826,6 +2842,7 @@ pub(crate) fn open_saved_model(dir: &Path, saved: &SavedModel) -> Result<Scene, 
         .collect();
     let mut scene = Scene::new(mesh, ModelSource { bytes, extension, mtl }, side, saved.current, waiting);
     scene.paint_through = saved.paint_through;
+    scene.mirror_paint_x = saved.mirror_paint_x;
     scene.environment_name = saved.environment.clone();
     scene.exposure = saved.exposure.filter(|e| e.is_finite()).map_or(1.0, |e| e.clamp(0.0, MOST_EXPOSURE));
     scene.environment_shown = saved.environment_shown.unwrap_or(true);
@@ -3596,6 +3613,7 @@ impl State {
             return;
         };
         screen.render(gpu, screen_doc, None);
+        view.mirror_paint_x = scene.mirror_paint_x;
         view.paint_through = scene.paint_through;
         view.within = canvas.selection_view().cloned();
         let mut encoder =
@@ -5964,6 +5982,8 @@ f 1/1 2/2",
         let dir = std::env::temp_dir().join(format!("procraft-model-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         assert!(!s.paint_through());
+        assert!(!s.model_mirror_paint_x());
+        s.set_model_mirror_paint_x(true);
         s.set_paint_through(true);
         let sky = procraft_engine::environment::write_hdr(&procraft_engine::environment::Equirect::uniform([0.5; 3]));
         assert!(s.set_model_environment("coast".into(), sky));
@@ -5984,6 +6004,7 @@ f 1/1 2/2",
         assert!(shown(&again));
         assert_eq!(painted(&again), side);
         assert!(again.paint_through());
+        assert!(again.model_mirror_paint_x());
         assert_eq!(again.model_environment().as_deref(), Some("coast"));
         assert_eq!(again.model_exposure(), 0.4);
         assert!(!again.model_environment_shown());

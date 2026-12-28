@@ -215,6 +215,11 @@ struct Only<'a> {
 
 /// What a camera makes of a model's points: clip space from the model's.
 type Seen = [[f32; 4]; 4];
+// Fork-specific mirrored camera transform: LicenseRef-Dezijer-Fork-Only (LICENSE-FORK.md).
+// Compose the projection with reflection through x=mid, in model space (column-major).
+fn reflected_x([x, y, z, w]: Seen, mid: f32) -> Seen {
+    [x.map(|v| -v), y, z, std::array::from_fn(|i| (2.0 * mid).mul_add(x[i], w[i]))]
+}
 /// Vertices as a camera sees them, and runs of indices, with that camera.
 type SeenVertices = (Seen, Vec<[f32; 4]>);
 type SeenRuns = (Seen, Vec<std::ops::Range<u32>>);
@@ -229,6 +234,7 @@ struct Landing {
     painted: Vec<std::ops::Range<u32>>,
     shown: Vec<std::ops::Range<u32>>,
     through: bool,
+    mirror_x: bool,
     within: Option<wgpu::TextureView>,
 }
 
@@ -462,6 +468,7 @@ pub struct MeshView {
     projector: Option<Projector>,
     /// Its vertices as a camera last saw them (clip space), for telling so.
     on_screen: Option<SeenVertices>,
+    mirror_on_screen: Option<SeenVertices>,
     /// How the stroke being carried on was last carried, and the squares it has reached so far (a
     /// bit each: see [`carry_tiles`]).
     carried: Option<(Landing, Vec<u32>)>,
@@ -513,6 +520,8 @@ pub struct MeshView {
     pub orbit: Orbit,
     /// Strokes reach every surface under them, not only the nearest.
     pub paint_through: bool,
+    /// Reflect ordinary paint and eraser strokes in the model's central YZ plane. Not 2D/UV mirroring.
+    pub mirror_paint_x: bool,
     /// Strokes reach only this (the selection, in the texture's space) if given.
     pub within: Option<wgpu::TextureView>,
     /// The selection shown on the model, if there is one.
@@ -733,6 +742,9 @@ struct Projector {
     screen: Option<(wgpu::Texture, wgpu::TextureView, wgpu::TextureView)>,
     /// The camera and the runs of indices the screen's distances were last found for.
     seen: Option<SeenRuns>,
+    // Second eye's own distances/uniform; allocated only when mirroring. Same transient Z buffer.
+    mirror: Option<(wgpu::TextureView, wgpu::Buffer)>,
+    mirror_seen: Option<SeenRuns>,
     /// What clears a part of a projected stroke, before it is projected there again.
     clear_pipeline: wgpu::RenderPipeline,
     /// The stroke as projected, before it is grown past the islands (the texture's size).
@@ -986,6 +998,7 @@ impl MeshView {
             triangles: mesh.triangles.clone(),
             projector: None,
             on_screen: None,
+            mirror_on_screen: None,
             carried: None,
             carries_whole: false,
             texels_drawn: 0,
@@ -1016,6 +1029,7 @@ impl MeshView {
             convert: None,
             orbit: Orbit::framing(mesh),
             paint_through: false,
+            mirror_paint_x: false,
             within: None,
             selection: None,
             selection_draw: None,
@@ -2062,6 +2076,7 @@ impl MeshView {
             painted: self.painted_ranges(part),
             shown: (0..self.parts.len()).flat_map(|i| self.shown_ranges(i)).collect(),
             through: self.paint_through,
+            mirror_x: self.mirror_paint_x && matches!(carried, Carried::Stroke),
             within: self.within.clone(),
         };
         let before = self.carried.take().filter(|_| carry.fresh.is_some());
@@ -2142,7 +2157,11 @@ impl MeshView {
         if !self.project_into(gpu, encoder, part, stroke, (width, height), target, carried, None) {
             return IRect::EMPTY;
         }
-        let reach = self.reach(part, self.orbit.view_proj(width as f32 / height as f32), bounds, width, height);
+        let camera = self.orbit.view_proj(width as f32 / height as f32);
+        let mut reach = self.reach(part, camera, bounds, width, height);
+        if self.mirror_paint_x && matches!(carried, Carried::Stroke) {
+            reach = reach.union(self.reach(part, reflected_x(camera, self.middle[0]), bounds, width, height));
+        }
         if reach.is_empty() {
             return reach;
         }
@@ -2185,13 +2204,27 @@ impl MeshView {
     /// `landing` has it: each triangle that takes strokes cut to `area` on the screen, the texels
     /// what is left of it covers and those strokes are grown into past them.
     fn squares_under(&mut self, landing: &Landing, area: IRect) -> Vec<u32> {
+        let mut direct = self.squares_from(landing, landing.view_proj, area);
+        if landing.mirror_x && !area.is_empty() {
+            let reflected = reflected_x(landing.view_proj, self.middle[0]);
+            std::mem::swap(&mut self.on_screen, &mut self.mirror_on_screen);
+            let other = self.squares_from(landing, reflected, area);
+            std::mem::swap(&mut self.on_screen, &mut self.mirror_on_screen);
+            for (dst, src) in direct.iter_mut().zip(other) {
+                *dst |= src;
+            }
+        }
+        direct
+    }
+
+    fn squares_from(&mut self, landing: &Landing, camera: Seen, area: IRect) -> Vec<u32> {
         let mut squares = self.no_squares();
         if area.is_empty() {
             return squares;
         }
-        if self.on_screen.as_ref().is_none_or(|(seen, _)| *seen != landing.view_proj) {
-            let clip = self.positions.iter().map(|p| transform(landing.view_proj, *p)).collect();
-            self.on_screen = Some((landing.view_proj, clip));
+        if self.on_screen.as_ref().is_none_or(|(seen, _)| *seen != camera) {
+            let clip = self.positions.iter().map(|p| transform(camera, *p)).collect();
+            self.on_screen = Some((camera, clip));
         }
         let Some((_, clip)) = &self.on_screen else { return squares };
         let side = self.texture_size as f32;
@@ -2323,6 +2356,7 @@ impl MeshView {
         carried: Carried<'_>,
         only: Option<Only<'_>>,
     ) -> bool {
+        let mirror = self.mirror_paint_x && matches!(carried, Carried::Stroke);
         let coverage = matches!(carried, Carried::Coverage);
         let (width, height) = (width.max(1), height.max(1));
         if self.parts.get(part).is_none() {
@@ -2358,11 +2392,41 @@ impl MeshView {
             let distance_view = distance.create_view(&wgpu::TextureViewDescriptor::default());
             let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
             projector.screen = Some((distance, distance_view, depth_view));
+            projector.mirror = None;
+            projector.mirror_seen = None;
             projector.seen = None;
+        }
+        if mirror && projector.mirror.is_none() {
+            let distance = gpu.texture(&wgpu::TextureDescriptor {
+                label: Some("mirror eye distance"),
+                size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: projector.distance_format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            });
+            let uniform = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("mirror eye projection"),
+                size: std::mem::size_of::<ProjectUniform>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            projector.mirror = Some((distance.create_view(&Default::default()), uniform));
         }
         // (the distances as they were, where nothing has moved: a stroke going on)
         let seen = Some((view_proj, shown));
         let measured = only.is_some() && projector.seen == seen;
+        let reflected = reflected_x(view_proj, self.middle[0]);
+        let mirror_measured = if mirror {
+            let mirror_seen = seen.as_ref().map(|(_, ranges)| (reflected, ranges.clone()));
+            let cached = only.is_some() && projector.mirror_seen == mirror_seen;
+            projector.mirror_seen = mirror_seen;
+            cached
+        } else {
+            false
+        };
         projector.seen = seen;
         if self.prepare_part(gpu, encoder, part).is_none() {
             return false;
@@ -2373,94 +2437,111 @@ impl MeshView {
         else {
             return false;
         };
-        gpu.queue.write_buffer(
-            &projector.uniform,
-            0,
-            bytemuck::bytes_of(&ProjectUniform {
-                view_proj,
-                screen: [
-                    width as f32,
-                    height as f32,
-                    if self.paint_through { 1.0 } else { 0.0 },
-                    match carried {
-                        Carried::Coverage => 1.0,
-                        Carried::Laid(_) => 2.0,
-                        _ => 0.0,
-                    },
-                ],
-                eye: {
-                    let e = self.orbit.eye();
-                    [e[0], e[1], e[2], 1.0]
+        let direct_uniform = ProjectUniform {
+            view_proj,
+            screen: [
+                width as f32,
+                height as f32,
+                if self.paint_through { 1.0 } else { 0.0 },
+                match carried {
+                    Carried::Coverage => 1.0,
+                    Carried::Laid(_) => 2.0,
+                    _ => 0.0,
                 },
-                picture: match carried {
-                    Carried::Picture([x, y]) => [[x[0], x[1], x[2], 0.0], [y[0], y[1], y[2], 0.0]],
-                    _ => [[0.0; 4]; 2],
-                },
-            }),
+            ],
+            eye: {
+                let e = self.orbit.eye();
+                [e[0], e[1], e[2], 1.0]
+            },
+            picture: match carried {
+                Carried::Picture([x, y]) => [[x[0], x[1], x[2], 0.0], [y[0], y[1], y[2], 0.0]],
+                _ => [[0.0; 4]; 2],
+            },
+        };
+        let mut other_uniform = direct_uniform;
+        other_uniform.view_proj = reflected;
+        other_uniform.eye[0] = 2.0 * self.middle[0] - direct_uniform.eye[0];
+        let eyes = std::iter::once((&projector.uniform, distance_view, &direct_uniform, measured, false)).chain(
+            projector
+                .mirror
+                .as_ref()
+                .filter(|_| mirror)
+                .map(|(view, buf)| (buf, view, &other_uniform, mirror_measured, true)),
         );
-        // the nearest surface's distance for each screen pixel: the whole model's
-        if !measured {
-            let bind = projector.bind(gpu, stroke, None);
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("screen distance"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: distance_view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(if projector.distance_format == DISTANCE {
-                            wgpu::Color { r: f64::from(FAR), g: 0.0, b: 0.0, a: 1.0 }
-                        } else {
-                            // the float's bytes, as the shader keeps them
-                            let [r, g, b, a] = FAR.to_bits().to_le_bytes().map(|v| f64::from(v) / 255.0);
-                            wgpu::Color { r, g, b, a }
+        // Both projections use the same UV destinations but independent visibility and virtual eye.
+        // MAX preserves coverage at the symmetry plane instead of painting coincident stamps twice.
+        for (uniform, distance_view, params, measured, second) in eyes {
+            gpu.queue.write_buffer(uniform, 0, bytemuck::bytes_of(params));
+            // the nearest surface's distance for each screen pixel: the whole model's
+            if !measured {
+                let bind = projector.bind_projection(gpu, uniform, stroke, None, None);
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("screen distance"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: distance_view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(if projector.distance_format == DISTANCE {
+                                wgpu::Color { r: f64::from(FAR), g: 0.0, b: 0.0, a: 1.0 }
+                            } else {
+                                // the float's bytes, as the shader keeps them
+                                let [r, g, b, a] = FAR.to_bits().to_le_bytes().map(|v| f64::from(v) / 255.0);
+                                wgpu::Color { r, g, b, a }
+                            }),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: depth_view,
+                        depth_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(1.0),
+                            store: wgpu::StoreOp::Discard,
                         }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: depth_view,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
-                    stencil_ops: None,
-                }),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            pass.set_pipeline(&projector.distance_pipeline);
-            pass.set_bind_group(0, &bind, &[]);
-            pass.set_vertex_buffer(0, self.vertices.slice(..));
-            pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-            for range in projector.seen.iter().flat_map(|(_, shown)| shown) {
-                pass.draw_indexed(range.clone(), 0, 0..1);
+                        stencil_ops: None,
+                    }),
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                pass.set_pipeline(&projector.distance_pipeline);
+                pass.set_bind_group(0, &bind, &[]);
+                pass.set_vertex_buffer(0, self.vertices.slice(..));
+                pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+                for range in projector.seen.iter().flat_map(|(_, shown)| shown) {
+                    pass.draw_indexed(range.clone(), 0, 0..1);
+                }
             }
-        }
-        // the part in its texture's space, taking the stroke where it is the nearest surface
-        if drawn.as_ref().is_none_or(|parts| !parts.is_empty()) {
-            let was = if let Carried::Laid(was) = carried { Some(was) } else { None };
-            let bind = projector.bind_within(gpu, stroke, Some(distance_view), was);
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("project stroke"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: scratch,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations { load: load_for(drawn.is_none()), store: wgpu::StoreOp::Store },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            let carry = match carried {
-                Carried::Picture(_) => &projector.picture_pipeline,
-                Carried::Laid(_) => &projector.laid_pipeline,
-                _ => &projector.project_pipeline,
-            };
-            pass.set_bind_group(0, &bind, &[]);
-            pass.set_vertex_buffer(0, self.vertices.slice(..));
-            pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-            projector.draw_in_parts(&mut pass, carry, &painted, drawn.as_deref(), self.texture_size);
+            // the part in its texture's space, taking the stroke where it is the nearest surface
+            if drawn.as_ref().is_none_or(|parts| !parts.is_empty()) {
+                let was = if let Carried::Laid(was) = carried { Some(was) } else { None };
+                let bind = projector.bind_projection(gpu, uniform, stroke, Some(distance_view), was);
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("project stroke"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: scratch,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: load_for(!second && drawn.is_none()),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                let carry = match carried {
+                    Carried::Picture(_) => &projector.picture_pipeline,
+                    Carried::Laid(_) => &projector.laid_pipeline,
+                    _ => &projector.project_pipeline,
+                };
+                pass.set_bind_group(0, &bind, &[]);
+                pass.set_vertex_buffer(0, self.vertices.slice(..));
+                pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+                projector.draw_in_parts(&mut pass, carry, &painted, drawn.as_deref(), self.texture_size, !second);
+            }
         }
         // grown past the islands' edges into the target, inside what may be reached
         {
@@ -2605,7 +2686,7 @@ impl MeshView {
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
             let carry = &projector.material_pipeline;
-            projector.draw_in_parts(&mut pass, carry, &shown, drawn.as_deref(), self.texture_size);
+            projector.draw_in_parts(&mut pass, carry, &shown, drawn.as_deref(), self.texture_size, true);
         }
         // grown past the islands' edges into the target, as the colour was
         let bind = projector.bind(gpu, scratch, Some(islands));
@@ -3699,6 +3780,8 @@ impl Projector {
             grain: None,
             screen: None,
             seen: None,
+            mirror: None,
+            mirror_seen: None,
             clear_pipeline,
             scratch: None,
             islands: Vec::new(),
@@ -3715,6 +3798,7 @@ impl Projector {
         runs: &[std::ops::Range<u32>],
         parts: Option<&[IRect]>,
         side: u32,
+        clear: bool,
     ) {
         let draw = |pass: &mut wgpu::RenderPass<'_>| {
             for run in runs {
@@ -3728,8 +3812,10 @@ impl Projector {
         let full = IRect::from_size(side, side);
         let round = |r: &IRect| IRect::new(r.x0 - DILATE, r.y0 - DILATE, r.x1 + DILATE, r.y1 + DILATE).intersect(full);
         let round: Vec<IRect> = parts.iter().map(round).collect();
-        pass.set_pipeline(&self.clear_pipeline);
-        draw_within(pass, &round);
+        if clear {
+            pass.set_pipeline(&self.clear_pipeline);
+            draw_within(pass, &round);
+        }
         // (where two meet it is drawn twice, keeping the most of the same)
         pass.set_pipeline(carry);
         for part in round {
@@ -3752,11 +3838,22 @@ impl Projector {
         distance: Option<&wgpu::TextureView>,
         within: Option<&wgpu::TextureView>,
     ) -> wgpu::BindGroup {
+        self.bind_projection(gpu, &self.uniform, stroke, distance, within)
+    }
+
+    fn bind_projection(
+        &self,
+        gpu: &Gpu,
+        uniform: &wgpu::Buffer,
+        stroke: &wgpu::TextureView,
+        distance: Option<&wgpu::TextureView>,
+        within: Option<&wgpu::TextureView>,
+    ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("project"),
             layout: &self.layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: self.uniform.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 0, resource: uniform.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(stroke) },
                 wgpu::BindGroupEntry {
                     binding: 2,

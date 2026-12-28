@@ -1221,3 +1221,100 @@ fn smooth_edges_cost_bench() {
     }
     assert_eq!(gpu.errors(), 0);
 }
+
+// This model-reflection fixture is fork-specific: LicenseRef-Dezijer-Fork-Only (LICENSE-FORK.md).
+#[test]
+fn model_x_symmetry_projects_one_mark_to_independent_uv_islands() {
+    use procraft_engine::document::Document;
+    use procraft_engine::geom::{IRect, Vec2};
+    use procraft_engine::stroke::Stamp;
+    use procraft_gpu::{Canvas, StrokeCarry, StrokeStyle, StrokeTool};
+
+    let Some(gpu) = gpu() else {
+        assert!(std::env::var_os("PROCRAFT_REQUIRE_TEST_GPU").is_none(), "no real headless GPU adapter");
+        return;
+    };
+    // A translated model with two side-by-side patches. Their UVs deliberately stack
+    // bottom/top rather than left/right. The brush lands off centre with the camera rotated.
+    let mesh = read_obj(
+        "v 3 -1 0\nv 4 -1 0\nv 4 1 0\nv 3 1 0\nv 4 -1 0\nv 5 -1 0\nv 5 1 0\nv 4 1 0\n\
+        vt .1 .1\nvt .4 .1\nvt .4 .4\nvt .1 .4\nvt .1 .6\nvt .4 .6\nvt .4 .9\nvt .1 .9\n\
+        v 4.1 -.8 .2\nv 5 -.8 .2\nv 5 .8 .2\nv 4.1 .8 .2\n\
+        g left\nf 1/1 2/2 3/3 4/4\ng right\nf 5/5 6/6 7/7 8/8\n\
+        usemtl shield\ng shield\nf 9/1 10/2 11/3 12/4\n",
+        None,
+    )
+    .unwrap();
+    let mut view = MeshView::new(&gpu, &mesh, 128, wgpu::TextureFormat::Rgba8Unorm);
+    view.orbit = Orbit { target: [4.25, 0.0, 0.0], rotation: Orbit::rotation_of(0.45, 0.16), distance: 4.0, fov: 0.9 };
+    let proj = view.orbit.view_proj(1.0);
+    let clip: [f32; 4] = std::array::from_fn(|i| 3.5 * proj[0][i] + proj[3][i]);
+    let q = Vec2::new((1.0 + clip[0] / clip[3]) * 32.0, (1.0 - clip[1] / clip[3]) * 32.0);
+    let style = StrokeStyle::new(StrokeTool::Paint, [1.0, 0.0, 0.0], 1.0);
+    let mut src = Document::new(SIDE, SIDE);
+    let mut screen = Canvas::new(&gpu, &src).unwrap();
+    screen.begin_stroke(src.current(), style);
+    screen.add_stamps(&[Stamp::round(q, 3.0, 1.0)]);
+    screen.render(&gpu, &mut src, None);
+    assert_eq!(mesh.submeshes.len(), 3);
+    let mut run = |mirror: bool, whole: bool, shield: bool, through: bool, lock_right: bool| {
+        view.set_hidden(2, !shield);
+        view.set_painted(1, !lock_right);
+        view.paint_through = through;
+        view.mirror_paint_x = mirror;
+        view.carry_whole_each_time(whole);
+        let mut doc = Document::new(128, 128);
+        doc.background_visible = false;
+        let mut dst = Canvas::new(&gpu, &doc).unwrap();
+        dst.begin_drawn_stroke(doc.current(), style);
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        let carry = StrokeCarry {
+            part: 0,
+            stroke: screen.stroke_view(),
+            was: None,
+            size: (SIDE, SIDE),
+            bounds: IRect::around(q, 4.0),
+            fresh: None,
+        };
+        let rects = view.carry_stroke(&gpu, &mut encoder, &carry, dst.stroke_target());
+        gpu.queue.submit([encoder.finish()]);
+        dst.stroke_drawn_in(&rects);
+        // The second frame takes the cached depth and dirty-tile path; it must not
+        // clear the first view's scratch or double-count either eye at the centre.
+        let mut next = gpu.device.create_command_encoder(&Default::default());
+        let updated = StrokeCarry { fresh: Some(carry.bounds), ..carry };
+        let again = view.carry_stroke(&gpu, &mut next, &updated, dst.stroke_target());
+        gpu.queue.submit([next.finish()]);
+        dst.stroke_drawn_in(&again);
+        dst.end_stroke();
+        dst.render(&gpu, &mut doc, None);
+        let painted = dst.read_layer(&gpu, doc.current()).unwrap();
+        assert_eq!(dst.undo_steps(), 1, "one stroke, not an extra undo for the mirror");
+        dst.undo();
+        dst.render(&gpu, &mut doc, None);
+        assert!(dst.read_layer(&gpu, doc.current()).unwrap().iter().all(|&x| x == 0));
+        dst.redo();
+        dst.render(&gpu, &mut doc, None);
+        assert_eq!(dst.read_layer(&gpu, doc.current()).unwrap(), painted);
+        painted
+    };
+    let plain = run(false, false, false, false, false);
+    let mirrored = run(true, false, false, false, false);
+    let whole = run(true, true, false, false, false);
+    let a = |bytes: &[u8], x: usize, y: usize| bytes[(y * 128 + x) * 4 + 3];
+    assert!(a(&plain, 32, 96) > 160);
+    assert_eq!(a(&plain, 32, 32), 0);
+    assert!(a(&mirrored, 32, 32) > 160);
+    assert_eq!(a(&mirrored, 32, 96), a(&plain, 32, 96));
+    assert_eq!(mirrored, whole, "dirty tile and whole projections differ");
+    assert_eq!(run(false, false, false, false, false), plain, "turning symmetry off no longer reproduces the baseline");
+    let blocked = run(true, false, true, false, false);
+    assert!(a(&blocked, 32, 96) > 160, "unobstructed original must survive");
+    assert_eq!(a(&blocked, 32, 32), 0, "second eye must see its own occluder");
+    let through = run(true, false, true, true, false);
+    assert!(a(&through, 32, 32) > 160, "paint-through must reach the covered island");
+    let locked = run(true, false, false, false, true);
+    assert!(a(&locked, 32, 96) > 160);
+    assert_eq!(a(&locked, 32, 32), 0, "symmetry must respect an excluded destination mesh");
+    assert_eq!(gpu.errors(), 0);
+}

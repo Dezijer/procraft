@@ -3769,6 +3769,7 @@ impl Interface {
             model: self.model,
             model_flat: self.model && session.model_flat(),
             paint_through: self.model && session.paint_through(),
+            model_mirror_x: self.model && session.model_mirror_paint_x(),
             svg: session.exports_svg(),
             plugin_exports: session.plugin_exports().into_iter().map(|e| e.label).collect(),
             plugin_controls: self.prefs.plugins.controls_in(procraft_core::PluginPlace::Canvas),
@@ -3844,6 +3845,7 @@ impl Interface {
                 self.open = None;
                 self.animated_export = Some(crate::animated_export::AnimatedExport::model(format));
             }
+            Some(Act::ModelMirrorX) => session.set_model_mirror_paint_x(!session.model_mirror_paint_x()),
             Some(Act::PaintThrough) => session.set_paint_through(!session.paint_through()),
             Some(Act::LightingStudio) => {
                 self.open = None;

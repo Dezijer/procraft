@@ -3391,6 +3391,15 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var paintThrough by mutableStateOf(false)
         private set
 
+    var modelMirrorPaintX by mutableStateOf(false)
+        private set
+
+    fun changeModelMirrorPaintX(on: Boolean) {
+        val s = session ?: return
+        s.setModelMirrorPaintX(on)
+        modelMirrorPaintX = s.modelMirrorPaintX()
+    }
+
     fun changePaintThrough(on: Boolean) {
         val s = session ?: return
         s.setPaintThrough(on)
@@ -4997,6 +5006,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         textureSets = model?.textureSets ?: emptyList()
         textureSet = s.textureSet().toInt()
         modelFlat = s.modelFlat()
+        modelMirrorPaintX = s.modelMirrorPaintX()
         paintThrough = s.paintThrough()
         submeshes = model?.submeshes ?: emptyList()
         readMeshes()

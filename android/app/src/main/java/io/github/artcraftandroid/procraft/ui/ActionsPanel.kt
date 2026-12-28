@@ -627,6 +627,7 @@ private fun modelGroups(
         listOf(
             listOf(
                 Toggle(tr("Show 2D texture"), vm.modelFlat) { vm.changeModelFlat(it) },
+                Toggle(tr("Mirror paint and eraser (model X)"), vm.modelMirrorPaintX, onChange = if (shown) ({ vm.changeModelMirrorPaintX(it) }) else null),
                 Toggle(tr("Paint through mesh"), vm.paintThrough, onChange = if (shown) ({ vm.changePaintThrough(it) }) else null),
                 Act(tr("Edit lighting & environment"), onClick = if (shown) ({ vm.openLightingStudio() }) else null),
             ),

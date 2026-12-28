@@ -1142,6 +1142,7 @@ pub(super) const MESSAGES: &super::Messages = &[
         "То, что вы переместите за пределы холста, останется в слое. Позже это можно вернуть. Если отключить настройку, всё за краем холста обрезается.",
     ),
     ("Paint stroke", "Нарисовать штрих"),
+    ("Mirror paint and eraser (model X)", "Зеркальная кисть и ластик (ось X модели)"),
     ("Paint through mesh", "Рисовать сквозь сетку"),
     (
         "Painting on this model may not go as expected because of:\n",

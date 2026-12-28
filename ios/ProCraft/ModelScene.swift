@@ -49,6 +49,7 @@ final class ModelScene {
     /// The texture set painted on shows flat, as a canvas, in place of the model.
     private(set) var flat = false
     /// Strokes on the model reach every surface under them, not only the nearest.
+    private(set) var modelMirrorPaintX = false
     private(set) var paintThrough = false
     /// The model's meshes, each in its texture set; which is open in the layers panel; which are
     /// hidden, locked and picked (the picked alone take strokes; none: the whole texture set).
@@ -106,6 +107,7 @@ final class ModelScene {
         textureSets = info?.textureSets ?? []
         textureSet = Int(session.textureSet())
         flat = session.modelFlat()
+        modelMirrorPaintX = session.modelMirrorPaintX()
         paintThrough = session.paintThrough()
         submeshes = info?.submeshes ?? []
         readMeshes()
@@ -134,6 +136,11 @@ final class ModelScene {
         session.setModelFlat(on: on)
         flat = session.modelFlat()
         model.refreshView()
+    }
+
+    func setModelMirrorPaintX(_ on: Bool) {
+        session.setModelMirrorPaintX(on: on)
+        modelMirrorPaintX = session.modelMirrorPaintX()
     }
 
     func setPaintThrough(_ on: Bool) {

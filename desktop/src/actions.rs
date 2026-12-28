@@ -100,6 +100,7 @@ pub enum Act {
     /// On a model: its 2D texture shown flat, strokes reaching through it, the lighting studio.
     ModelFlat,
     PaintThrough,
+    ModelMirrorX,
     LightingStudio,
     AddText,
     Flip {
@@ -259,6 +260,11 @@ fn model_groups(tab: usize, showing: &Showing) -> Vec<Vec<Row>> {
         _ => vec![
             vec![
                 Switch(tr("Show 2D texture"), showing.model_flat, Some(Act::ModelFlat)),
+                Switch(
+                    tr("Mirror paint and eraser (model X)"),
+                    showing.model_mirror_x,
+                    shown.then_some(Act::ModelMirrorX),
+                ),
                 Switch(tr("Paint through mesh"), showing.paint_through, shown.then_some(Act::PaintThrough)),
                 Button(tr("Edit lighting & environment"), None, shown.then_some(Act::LightingStudio)),
             ],
@@ -336,6 +342,7 @@ pub struct Showing {
     pub model: bool,
     pub model_flat: bool,
     pub paint_through: bool,
+    pub model_mirror_x: bool,
     /// The artwork is a plugin's: Share Image offers SVG too.
     pub svg: bool,
     /// What Share Image calls the files plugins make of the artwork's layers of kinds they add.
