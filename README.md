@@ -1,7 +1,3 @@
-## Found a bug?
-
-[Report a problem](https://github.com/Dezijer/procraft/issues/new?template=report-a-bug.yml). You don't need to know how to code or write a formal report. Tell us what went wrong, what you were doing, and what you expected if you can. Screenshots and screen recordings are especially helpful. Reports in your own language are welcome.
-
 <p align="center">
   <img src="assets/app-icon/procraft-1024.png" alt="ProCraft's app icon: a paintbrush in a warm-to-cool blend, in a black outline, on a black tile" width="128">
 </p>
@@ -9,8 +5,8 @@
 <h1 align="center">ProCraft</h1>
 
 <p align="center">
-  <b>An open-source painting app for Android tablets, Windows and Linux, with its own Rust engine and GPU renderer: a Kotlin/Jetpack Compose UI on Android, the same interface in egui on the desktop.</b><br>
-  Pressure-sensitive brushes, layers with blend modes, adjustments, selection and transform, animation and 3D painting, written from scratch.
+  <b>Digital painting for Android tablets and phones, powered by a Rust engine and wgpu renderer.</b><br>
+  Pressure-sensitive brushes, layer editing, masks, adjustments, selection and transform, animation and 3D painting.
 </p>
 
 <p align="center">
@@ -24,14 +20,47 @@
   <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/UI-Kotlin%20%C2%B7%20Jetpack%20Compose-blue?style=flat">
   <img alt="Minimum: Android 8 (API 26)" src="https://img.shields.io/badge/min-Android%208%20%28API%2026%29-blue?style=flat">
   <img alt="Target: Android 16 (API 36)" src="https://img.shields.io/badge/target-Android%2016%20%28API%2036%29-blue?style=flat">
-  <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat">
+  <a href="#license"><img alt="Licensing information" src="https://img.shields.io/badge/license-details-blue?style=flat"></a>
   <img alt="Desktop: Windows and Linux" src="https://img.shields.io/badge/desktop-Windows%20%C2%B7%20Linux-blue?style=flat">
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-lightblue?style=flat">
 </p>
 
-<p align="center">
-  <sub>When packages are available in <a href="https://github.com/Dezijer/procraft/releases">Releases</a>: Android tablets take the <code>arm64.apk</code> (the <code>legacy-armeabi-v7a.apk</code> is only for older 32-bit tablets, the <code>x86_64.apk</code> for Chromebooks with an Intel or AMD chip), or Obtainium, for updates; Windows the <code>windows-x64</code> <code>.msi</code> installer or portable <code>.zip</code> (the <code>windows-arm64</code> ones are only for ARM laptops, such as Snapdragon ones: any other PC says "This app can't run on your PC"); Linux the <code>.AppImage</code>, the <code>.deb</code> or the <code>.tar.gz</code> (videos and PDFs there use the system's <code>ffmpeg</code> and <code>poppler-utils</code>), or on NixOS <a href="#installing-on-nixos">its own package</a>; iPads the <code>ipados-unsigned.ipa</code>, with a sideloading tool (<a href="#installing-on-an-ipad">how</a>).</sub>
-</p>
+## Download
+
+Android Release previews are available on the [Releases page](https://github.com/Dezijer/procraft/releases). Choose the newest preview and expand its assets:
+
+| Edition | Recommended for |
+| --- | --- |
+| `ProCraft-Full-arm64-release-preview.apk` | Tablets and larger screens |
+| `ProCraft-Pocket-arm64-release-preview.apk` | Phones and smaller screens |
+
+Both APKs target ARM64 Android devices. SHA-256 checksums are included with each release. These are test-signed preview builds: export or back up your artwork before uninstalling or changing signing certificates. Windows, Linux and iPad packages are not included in the current preview.
+
+## Recent changes
+
+- **Brushes:** Preserve pigment mode in Wet Mix, imported shape and grain reuse and export, accurate full-pressure roundness, rectangular shape-mask fitting, and 16.6 MB smaller bundled brush-preview archive.
+- **Canvas and gestures:** optional one-finger panning in Pocket, consistent off-canvas paint retention, four-finger full-screen gestures and a global hover-fill switch.
+- **Layers and file formats:** consistent clipping after merges and edits, safer layer deletion, group blend modes retained on reopen, and group opacity and blend modes retained in PSD round-trips.
+- **Filters:** corrected adjustment-layer mask blending, identity Curves and zero-ink Halftone; bundled Infinite Plugins 1.0.27.
+- **Animation and 3D:** model-local X-axis paint/eraser symmetry, retained frame selection and onion-skin colors, corrected playback direction and OBJ mesh-group export. Android playback and preview caches are cleared appropriately when leaving an artwork.
+
+[Full release notes and downloads](https://github.com/Dezijer/procraft/releases) include the complete changes and the remaining preview limitations.
+
+### Rendering regression comparisons
+
+<table>
+  <tr>
+    <td width="33%"><img src="https://raw.githubusercontent.com/Dezijer/procraft/1fc74c5b51f4fb151b58950977b9719b916268bb/docs/release-images/2026.12.29/halftone-zero-ink.png" alt="Halftone zero-ink comparison"><br><sub>Halftone: no stray ink on pure white.</sub></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/Dezijer/procraft/1fc74c5b51f4fb151b58950977b9719b916268bb/docs/release-images/2026.12.29/curves-identity.png" alt="Identity Curves comparison"><br><sub>Curves: identity leaves pixels unchanged.</sub></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/Dezijer/procraft/fcf8c4a56e8bdbfc1e55b012f5ce12651ad5ef75/docs/release-images/2026.12.29/multiply-mask.png" alt="Multiply adjustment mask comparison"><br><sub>Multiply: masks preserve unfiltered pixels.</sub></td>
+  </tr>
+</table>
+
+These are actual GPU readbacks from synthetic regression canvases. The preview has passed automated ARM64 builds, tests covering 54 filter paths, 27 blend modes, and 28,800 layer operations. Full physical-device validation and direct GPU brush parity testing are still pending.
+
+## Found a bug?
+
+[Report a problem](https://github.com/Dezijer/procraft/issues/new?template=report-a-bug.yml) or [suggest a feature](https://github.com/Dezijer/procraft/issues). Tell us what happened, what you were doing, and what you expected, if you can. Screenshots and screen recordings help; please hide any private information. No technical knowledge is needed. Reports in your own language are welcome. If possible, include your device, stylus and app version.
 
 <p align="center">
   <img src="assets/app-icon/procraft-pocket-256.png" alt="ProCraft Pocket's app icon: the same paintbrush in a black outline on a dark cream tile" width="56" align="absmiddle">&nbsp;&nbsp;
@@ -131,7 +160,7 @@ Brushes come in from a file manager (open with ProCraft) or from the brush libra
 
 ## Planned features
 
-ProCraft is in beta, on Android tablets, on the desktop (Windows and Linux) and on the iPad.
+The shared engine and interfaces support Android, desktop and iPad development. Current downloadable previews are Android ARM64.
 
 | Area | Status |
 |---|---|
@@ -213,7 +242,7 @@ Build time dependencies:
 | `ios` | the iPad app (SwiftUI over `crates/core`) |
 | `packaging` | the desktop app's Windows installer and Linux packages, as the release workflow builds them |
 
-*Builds are only tested on Windows 11.*
+The current Android previews are built in CI. Desktop and iPad build instructions are provided for development; those platforms are not part of the current APK release.
 
 ## Translations
 
@@ -258,7 +287,7 @@ Licensing: [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE) for the material c
 - **Every asset**, with its author, source and licence, is in [ATTRIBUTION.md](ATTRIBUTION.md).
 - **Icons** drawn using vector outlines ([`tools/icons/draw_icons.py`](tools/icons/draw_icons.py),
   to the [style guide](docs/icons/STYLE_GUIDE.md)).
-- **The demo painting**, *Dusk*, is our own, made in the app.
+- **The demo painting**, *Dusk*, was made in ProCraft; see [ATTRIBUTION.md](ATTRIBUTION.md).
 
 <br>
 
