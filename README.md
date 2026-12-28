@@ -171,7 +171,7 @@ The first time, iPadOS asks you to trust your Apple ID (Settings › General ›
 
 ## Installing on NixOS
 
-The AppImage and the `.deb` look for their libraries where NixOS doesn't keep them, so this repository is also a flake, for x86_64 and aarch64, which packages the latest release with all it needs (flakes turned on: `experimental-features = nix-command flakes`):
+Nix installation uses the project's Linux release archives once those packages and their checksums have been published. Enable `experimental-features = nix-command flakes`.
 
 * **Run it**: `nix run github:Dezijer/procraft`
 * **Add it to your configuration**: `procraft.url = "github:Dezijer/procraft";` among your flake's inputs, then `nixpkgs.overlays = [ procraft.overlays.default ];` and `environment.systemPackages = [ pkgs.procraft ];`
