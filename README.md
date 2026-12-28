@@ -1,3 +1,5 @@
+> **Independent downstream fork — licensing notice.** The upstream ProCraft material remains MIT OR Apache-2.0; see [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE), [NOTICE](NOTICE), and [ATTRIBUTION.md](ATTRIBUTION.md). Copyrightable fork-specific contributions marked as such are reserved under [LICENSE-FORK.md](LICENSE-FORK.md). Access to a public GitHub repository does not grant permission to transplant those protected contributions into upstream or other projects beyond the rights expressly granted by the rights holder, applicable law, and GitHub's Terms of Service. Independently implementing the same functionality is not restricted. This fork is not endorsed by the upstream project. See [AI-DISCLOSURE.md](AI-DISCLOSURE.md) for the disclosure requirements for external contributions and separately authorized downstream redistribution.
+
 <p align="center">
   <img src="assets/app-icon/procraft-1024.png" alt="ProCraft's app icon: a paintbrush in a warm-to-cool blend, in a black outline, on a black tile" width="128">
 </p>
@@ -249,7 +251,7 @@ Version 1 plugins use `kit::message!` and declare interface 24 or later when pas
 
 ## License
 
-[MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE), at your option.
+Upstream ProCraft material: [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE), at your option. Copyrightable original downstream changes specifically designated as fork-specific are governed by [LICENSE-FORK.md](LICENSE-FORK.md); the upstream and third-party licenses remain unchanged.
 
 - **Third-party material:** the Inter font, Lucide icons and the light panoramas the app bundles,
   and the libraries it's built with, are listed in [NOTICE](NOTICE).
