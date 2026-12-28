@@ -487,6 +487,8 @@ struct Extras {
     falloff: f32,
     count_jitter: f32,
     pressure_roundness: f32,
+    /// The shape-roundness factor at full pressure, distinct from the light-pressure endpoint.
+    pressure_roundness_max: f32,
     tilt_roundness: f32,
     /// The roundness jitter along the stamp's height and across its width.
     roundness_jitter: [f32; 2],
@@ -609,6 +611,7 @@ impl Extras {
             falloff: unit("falloff"),
             count_jitter: unit("count_jitter"),
             pressure_roundness: both("pressure_roundness"),
+            pressure_roundness_max: unit("pressure_roundness_max"),
             tilt_roundness: both("tilt_roundness"),
             roundness_jitter: [unit("roundness_jitter_y"), unit("roundness_jitter_x")],
             speed_size: speed("speed_size"),
@@ -3857,12 +3860,16 @@ impl StrokeBuilder {
         }
     }
 
-    /// The stamp's roundness before leaning and jitter: the shape's, squeezed as light pressure
-    /// `pressure` says, on the `drawn_share` of the stamp that isn't grown by leaning. Its height
+    /// The stamp's roundness before leaning and jitter: the shape's, with its light- and full-
+    /// pressure endpoints, on the `drawn_share` of the stamp that isn't grown by leaning. Its height
     /// goes to the brush's least as its width does: with `size_left` of the width left, the less
     /// of it there is, the rounder a stamp held up by the least.
     fn pressed_roundness(&self, drawn_share: f32, pressure: f32, size_left: f32) -> f32 {
-        let squeezed = 1.0 - self.extras.pressure_roundness * (1.0 - pressure.clamp(0.0, 1.0));
+        let pressure = pressure.clamp(0.0, 1.0);
+        // Keep the previous minimum expression exactly when the maximum is the legacy default
+        // (1). Otherwise move its high-pressure endpoint, not its low-pressure endpoint.
+        let squeezed = 1.0 - self.extras.pressure_roundness * (1.0 - pressure)
+            + (self.extras.pressure_roundness_max - 1.0) * pressure;
         let round = self.brush.shape.roundness.clamp(0.05, 1.0) * squeezed;
         let wide = self.sized(size_left).max(1e-3);
         drawn_share * self.sized(size_left * round) / wide + (1.0 - drawn_share)

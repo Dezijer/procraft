@@ -318,9 +318,9 @@ const PLAIN: &[(&str, &str, Kept)] = &[
     // the barrel roll's switch for the attack, as `attackTilt` is the tilt's
     ("attack_roll", "attackRoll", Kept::Switch),
     ("tilt_roundness_max", "dynamicsTiltShapeRoundness", Kept::Same),
-    // the roundness at full pressure (the tilt's counterpart above), and a switch on the
-    // pressure's size: kept for a brush shared again, not drawn
+    // the roundness at full pressure (the tilt's counterpart above)
     ("pressure_roundness_max", "dynamicsPressureShapeRoundness", Kept::Same),
+    // a switch on the pressure's size: passed through; its rendering semantics need a reference
     ("pressure_size_clamped", "maxPressureSizeClamped", Kept::Switch),
     ("tilt_opacity", "dynamicsTiltOpacity", Kept::Same),
     ("tilt_gradation", "dynamicsTiltGradation", Kept::Same),

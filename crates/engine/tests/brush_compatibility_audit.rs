@@ -85,7 +85,7 @@ fn supplied_legacy_fixtures_parse_as_actual_procraft_brushset_files() {
 /// is later added, invert the equality for its field and rename this regression accordingly.
 #[test]
 #[ignore = "manual compatibility diagnostic: not a requirement to preserve missing rendering; update when implementing"]
-fn serialized_pressure_and_barrel_roll_controls_currently_do_not_change_stamps() {
+fn retained_pressure_size_switch_and_scalar_barrel_roll_fields_still_do_not_change_stamps() {
     let positive_a = stamp_path(changed("scatter", 0.0));
     let positive_b = stamp_path(changed("scatter", 0.9));
     assert!(positive_a.len() > 10);
@@ -99,7 +99,6 @@ fn serialized_pressure_and_barrel_roll_controls_currently_do_not_change_stamps()
         ("roll_brightness", 0.0, 0.85),
         ("roll_secondary", 0.0, 0.85),
         ("attack_roll", 0.0, 1.0),
-        ("pressure_roundness_max", 0.3, 0.9),
         ("pressure_size_clamped", 0.0, 1.0),
     ] {
         let a = stamp_path(changed(key, lo));
