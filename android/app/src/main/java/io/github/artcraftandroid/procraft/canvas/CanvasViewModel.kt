@@ -486,6 +486,15 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         interfacePrefs.edit().putBoolean(BRUSH_CURSOR, on).apply()
     }
 
+    /** Global display override; the brush's own Hover fill setting is left untouched. */
+    var cursorFillEnabled by mutableStateOf(interfacePrefs.getBoolean(CURSOR_FILL_ENABLED, true))
+        private set
+
+    fun changeCursorFillEnabled(on: Boolean) {
+        cursorFillEnabled = on
+        interfacePrefs.edit().putBoolean(CURSOR_FILL_ENABLED, on).apply()
+    }
+
     /** Where the brush cursor is (window pixels), and its radius there; none while not shown. */
     var cursorAt by mutableStateOf<Offset?>(null)
     var cursorRadius by mutableStateOf(0f)
@@ -11915,6 +11924,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         const val CURSOR_SHOWS = "cursor_shows"
         const val PEN_HOVERED = "pen_hovered"
         const val CURSOR_STYLE = "cursor_style"
+        const val CURSOR_FILL_ENABLED = "cursor_fill_enabled"
         const val BRUSH_ON_SCREEN = "brush_on_screen"
         const val PROJECT_CANVAS = "project_canvas"
         const val PALETTE_CARDS = "palette_cards"

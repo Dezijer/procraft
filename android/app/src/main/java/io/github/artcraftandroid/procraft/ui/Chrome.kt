@@ -781,7 +781,7 @@ fun BrushCursor(vm: CanvasViewModel) {
     val paint = CanvasSpace.color(vm.colorRgb())
     val shape = vm.cursorShape
     val turn = vm.cursorTurn
-    val fill = vm.cursorFill.takeIf { vm.cursorHovering }
+    val fill = hoverStamp(vm.cursorFill, vm.cursorHovering, vm.cursorFillEnabled)
     // as the brush would paint at its estimated pressure: as strong, and as big; and as far as
     // the hover has faded in
     val look = vm.cursorFillLook
@@ -842,6 +842,10 @@ fun BrushCursor(vm: CanvasViewModel) {
         }
     }
 }
+
+/** The stamp actually drawn. Outline selection must use this result, not the brush's cached stamp. */
+internal fun <T> hoverStamp(stamp: T?, hovering: Boolean, allowFill: Boolean): T? =
+    if (hovering && allowFill) stamp else null
 
 /** A hover fill drawn at least this strong (the brush's opacity) shows by itself. */
 private const val CURSOR_FILL_SEEN = 0.1f

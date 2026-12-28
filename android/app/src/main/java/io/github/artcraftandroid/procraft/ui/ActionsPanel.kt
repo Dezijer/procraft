@@ -693,6 +693,8 @@ private fun CursorPage(vm: CanvasViewModel, onBack: () -> Unit) {
         ChoiceGroup(listOf(tr("High contrast"), tr("Active color"), tr("Per brush")), vm.cursorStyle.ordinal) {
             vm.changeCursorStyle(CanvasViewModel.CursorStyle.entries[it])
         }
+        Spacer(Modifier.height(16.dp))
+        Group(listOf(Toggle(tr("Hover fill"), vm.cursorFillEnabled, onChange = vm::changeCursorFillEnabled)))
     }
 }
 

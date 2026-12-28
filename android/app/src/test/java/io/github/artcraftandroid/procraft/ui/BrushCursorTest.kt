@@ -2,6 +2,8 @@ package io.github.artcraftandroid.procraft.ui
 
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel.CursorStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class BrushCursorTest {
@@ -15,6 +17,21 @@ class BrushCursorTest {
         assertEquals(CursorLines.CONTRAST, cursorLines(CursorStyle.BRUSH, 1, filled = true))
         assertEquals(CursorLines.COLOUR, cursorLines(CursorStyle.BRUSH, 2, filled = false))
         assertEquals(CursorLines.COLOUR, cursorLines(CursorStyle.BRUSH, 2, filled = true))
+    }
+
+    // This fork-specific regression case only: LicenseRef-Dezijer-Fork-Only; see LICENSE-FORK.md.
+    @Test
+    fun globalFillOverrideKeepsAnOutlineAndRestoresTheSameBrushStamp() {
+        val stamp = Any()
+        val hidden = hoverStamp(stamp, hovering = true, allowFill = false)
+        assertNull(hidden)
+        assertEquals(CursorLines.CONTRAST, cursorLines(CursorStyle.BRUSH, 0, filled = hidden != null))
+        assertSame(stamp, hoverStamp(stamp, hovering = true, allowFill = true))
+        // The override must never invent a fill for the eraser, or for a stroke in progress.
+        for (enabled in listOf(false, true)) {
+            assertNull(hoverStamp(null, hovering = true, allowFill = enabled))
+            assertNull(hoverStamp(stamp, hovering = false, allowFill = enabled))
+        }
     }
 
     @Test
