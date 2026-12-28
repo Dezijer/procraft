@@ -69,6 +69,7 @@ class PocketSourceActionsTest {
         val picture = BitmapFactory.decodeFile(png)
         assertEquals(1024, picture.width)
         assertEquals(1024, picture.height)
+        assertEquals(android.graphics.Color.rgb(136, 136, 136), picture.getPixel(123, 13))
         assertNull(committed)
         compose.onNodeWithText("Invert").performClick()
         compose.onNodeWithText("Source Library").performClick()

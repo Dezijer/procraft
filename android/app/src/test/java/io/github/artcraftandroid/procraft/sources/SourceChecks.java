@@ -26,8 +26,11 @@ public class SourceChecks {
                 UserBrushSources.writePng(pixels, png);
                 var decoded = ImageIO.read(new ByteArrayInputStream(png.toByteArray()));
                 check(decoded.getWidth() == side && decoded.getHeight() == side, "original resolution");
-                for (int y = 0; y < side; y++) for (int x = 0; x < side; x++)
-                    check(decoded.getRaster().getSample(x,y,0) == (pixels[y*side+x]&255), "PNG sample");
+                for (int y = 0; y < side; y++) for (int x = 0; x < side; x++) {
+                    int grey = pixels[y*side+x] & 255;
+                    check(decoded.getRaster().getSample(x,y,0) == grey, "PNG sample");
+                    check(decoded.getRGB(x,y) == (0xff000000 | grey * 0x010101), "decoded opaque sRGB");
+                }
             }
             check(library.list(false).size() == 3 && library.list(true).size() == 3, "categories");
             var grainOnly = library.save(true, "../outside", new byte[256*256]);

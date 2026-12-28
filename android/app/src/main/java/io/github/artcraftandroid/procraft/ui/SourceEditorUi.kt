@@ -126,7 +126,10 @@ fun SourceEditor(vm: CanvasViewModel) {
         val strength = hardness
         val reflect = mirror
         val blend = pyramid
-        { if (applyRepeat && raw.isNotEmpty()) vm.repeatSource(raw, factor, degrees, edge, strength, reflect, blend) else raw }
+        val render: () -> ByteArray = {
+            if (applyRepeat && raw.isNotEmpty()) vm.repeatSource(raw, factor, degrees, edge, strength, reflect, blend) else raw
+        }
+        render
     })
     val canSave = (kind == SourceKind.SHAPE || kind == SourceKind.GRAIN) && image.isNotEmpty()
     // Auto repeat shows on the small image, quick enough to follow the sliders; the tick makes it at full size

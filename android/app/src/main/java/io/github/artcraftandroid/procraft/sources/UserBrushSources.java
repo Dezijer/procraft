@@ -110,11 +110,21 @@ public final class UserBrushSources {
         out.writeLong(0x89504e470d0a1a0aL);
         ByteArrayOutputStream header = new ByteArrayOutputStream(13);
         DataOutputStream h = new DataOutputStream(header);
-        h.writeInt(n); h.writeInt(n); h.write(new byte[]{8,0,0,0,0});
+        h.writeInt(n); h.writeInt(n); h.write(new byte[]{8,2,0,0,0});
         chunk(out,"IHDR",header.toByteArray());
+        // Explicit sRGB triples: some readers interpret a one-channel PNG as a linear-gray
+        // profile and gamma-convert its mask values when returning RGB for re-import.
+        chunk(out,"sRGB",new byte[]{0});
         ByteArrayOutputStream encoded = new ByteArrayOutputStream();
         try (DeflaterOutputStream z = new DeflaterOutputStream(encoded)) {
-            for (int y=0; y<n; y++) { z.write(0); z.write(pixels,y*n,n); }
+            byte[] row = new byte[1 + n*3]; // zero filter + RGB triples
+            for (int y=0; y<n; y++) {
+                for (int x=0; x<n; x++) {
+                    byte v = pixels[y*n+x];
+                    row[1+x*3] = row[2+x*3] = row[3+x*3] = v;
+                }
+                z.write(row);
+            }
         }
         chunk(out,"IDAT",encoded.toByteArray()); chunk(out,"IEND",new byte[0]);
     }
