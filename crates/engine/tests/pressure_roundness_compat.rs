@@ -29,7 +29,7 @@ fn imported(f: BrushFile) -> Brush {
     b
 }
 
-fn round_trip(b: &Brush) -> Brush {
+fn round_trip(b: &Brush) -> Result<Brush, &'static str> {
     let pictures = Pictures {
         shape_png: &[],
         grain_png: None,
@@ -40,7 +40,7 @@ fn round_trip(b: &Brush) -> Brush {
         signature_png: None,
         secondary: None,
     };
-    imported(read(&write(b, "Synthetic endpoint fixture", &pictures)).unwrap())
+    read(&write(b, "Synthetic endpoint fixture", &pictures)).map(imported).ok_or("synthetic brush must round-trip")
 }
 
 fn flat_brush(max: f32) -> Brush {
@@ -60,11 +60,11 @@ fn flat_brush(max: f32) -> Brush {
     b
 }
 
-fn tap(b: Brush, pressure: f32, pointer: Pointer) -> Stamp {
+fn tap(b: Brush, pressure: f32, pointer: Pointer) -> Result<Stamp, &'static str> {
     let sample = Sample::at(Vec2::new(16.0, 32.0), pressure, 0.0);
     let mut s = StrokeBuilder::with_seed(b, 16.0, pointer, 9173);
     s.add(&[sample]);
-    s.finish().into_iter().next().expect("a tap's stamp")
+    s.finish().into_iter().next().ok_or("a tap's stamp")
 }
 
 fn near(actual: f32, expected: f32) {
@@ -72,34 +72,36 @@ fn near(actual: f32, expected: f32) {
 }
 
 #[test]
-fn file_roundness_at_full_pressure_uses_its_saved_maximum() {
-    let old = round_trip(&flat_brush(1.0));
-    let imported = round_trip(&flat_brush(0.4));
+fn file_roundness_at_full_pressure_uses_its_saved_maximum() -> Result<(), &'static str> {
+    let old = round_trip(&flat_brush(1.0))?;
+    let imported = round_trip(&flat_brush(0.4))?;
     near(imported.setting("pressure_roundness_max"), 0.4);
     near(imported.setting("pressure_roundness"), 0.8);
     // Positive control: the baseline's existing light-pressure minimum already works.
-    near(tap(old.clone(), 0.25, Pointer::Stylus).roundness, 0.4);
-    near(tap(old.clone(), 1.0, Pointer::Stylus).roundness, 1.0);
-    let high = tap(imported.clone(), 1.0, Pointer::Stylus);
+    near(tap(old.clone(), 0.25, Pointer::Stylus)?.roundness, 0.4);
+    near(tap(old.clone(), 1.0, Pointer::Stylus)?.roundness, 1.0);
+    let high = tap(imported.clone(), 1.0, Pointer::Stylus)?;
     near(high.roundness, 0.4);
-    near(tap(imported.clone(), 0.25, Pointer::Stylus).roundness, 0.25);
-    near(tap(imported.clone(), 0.5, Pointer::Stylus).roundness, 0.3);
+    near(tap(imported.clone(), 0.25, Pointer::Stylus)?.roundness, 0.25);
+    near(tap(imported.clone(), 0.5, Pointer::Stylus)?.roundness, 0.3);
     // Changing the endpoint alone does not change width or opacity on a stationary stamp.
-    let reference = tap(old, 1.0, Pointer::Stylus);
+    let reference = tap(old, 1.0, Pointer::Stylus)?;
     assert_eq!(high.radius, reference.radius);
     assert_eq!(high.alpha, reference.alpha);
     // The existing no-pressure path takes full pressure regardless of reported touch force.
-    assert_eq!(tap(imported.clone(), 0.1, Pointer::Finger), tap(imported, 0.9, Pointer::Finger));
+    assert_eq!(tap(imported.clone(), 0.1, Pointer::Finger)?, tap(imported, 0.9, Pointer::Finger)?);
+    Ok(())
 }
 
 #[test]
-fn the_existing_roundness_pressure_curve_drives_both_endpoints_after_import() {
+fn the_existing_roundness_pressure_curve_drives_both_endpoints_after_import() -> Result<(), &'static str> {
     let mut b = flat_brush(0.4);
     // Reversing the roundness curve must reverse the interpolation, not bypass the curve.
     b.pressure_curves.set(PressureCurve::Roundness, Some(Curve::new(&[Vec2::new(0.0, 1.0), Vec2::new(1.0, 0.0)])));
-    let b = round_trip(&b);
-    near(tap(b.clone(), 0.1, Pointer::Stylus).roundness, 0.38);
-    near(tap(b, 0.9, Pointer::Stylus).roundness, 0.22);
+    let b = round_trip(&b)?;
+    near(tap(b.clone(), 0.1, Pointer::Stylus)?.roundness, 0.38);
+    near(tap(b, 0.9, Pointer::Stylus)?.roundness, 0.22);
+    Ok(())
 }
 
 #[test]
@@ -119,17 +121,18 @@ fn an_old_archive_without_the_full_pressure_field_still_defaults_to_one() {
 }
 
 #[test]
-fn live_preview_keeps_the_same_full_pressure_endpoint_as_the_finished_stamp() {
+fn live_preview_keeps_the_same_full_pressure_endpoint_as_the_finished_stamp() -> Result<(), &'static str> {
     let mut b = flat_brush(0.3);
     b.set_setting("pressure_roundness", 0.1); // min 0.9, intentionally greater than maximum
-    let b = round_trip(&b);
+    let b = round_trip(&b)?;
     let sample = Sample::at(Vec2::new(16.0, 32.0), 1.0, 0.0);
     let mut s = StrokeBuilder::with_seed(b.clone(), 16.0, Pointer::Stylus, 9173);
     let shown = s.preview(&[sample]);
     near(shown[0].roundness, 0.3);
     s.add(&[sample]);
     near(s.finish()[0].roundness, 0.3);
-    near(tap(b, 0.1, Pointer::Stylus).roundness, 0.84);
+    near(tap(b, 0.1, Pointer::Stylus)?.roundness, 0.84);
+    Ok(())
 }
 
 fn path(b: Brush, pointer: Pointer) -> Vec<Stamp> {
@@ -191,11 +194,12 @@ fn omitted_and_explicit_default_maximum_keep_legacy_geometry() {
 }
 
 #[test]
-fn a_zero_maximum_leaves_finite_stamps_even_with_taper() {
+fn a_zero_maximum_leaves_finite_stamps_even_with_taper() -> Result<(), &'static str> {
     let mut b = flat_brush(0.0);
     b.set_setting("pressure_roundness", 1.0);
     b.pen_taper = Taper { start: 0.2, end: 0.2, size: 1.0, opacity: 0.5 };
-    let path = path(round_trip(&b), Pointer::Stylus);
+    let path = path(round_trip(&b)?, Pointer::Stylus);
     assert!(!path.is_empty());
     assert!(path.iter().all(|s| s.roundness.is_finite() && s.radius.is_finite() && s.roundness >= 0.05));
+    Ok(())
 }

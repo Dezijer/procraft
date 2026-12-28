@@ -6,7 +6,9 @@ use procraft_engine::document::Document;
 use std::sync::mpsc::sync_channel;
 use std::thread;
 
-fn change(image: &mut [u8], width: usize, height: usize, seed: &mut u64, step: usize) {
+type TestResult<T> = Result<T, Box<dyn std::error::Error>>;
+
+fn change(image: &mut [u8], width: usize, height: usize, seed: &mut u64, step: usize) -> TestResult<()> {
     let mut next = |n: usize| {
         *seed ^= *seed << 13;
         *seed ^= *seed >> 7;
@@ -23,7 +25,7 @@ fn change(image: &mut [u8], width: usize, height: usize, seed: &mut u64, step: u
             if d2 <= radius * radius {
                 let alpha = if step % 5 == 4 { 0 } else { 255 - d2 * 255 / (radius * radius) };
                 let at = (y * width + x) * 4;
-                image[at..at + 4].copy_from_slice(&[
+                image.get_mut(at..at + 4).ok_or("synthetic pixel outside image")?.copy_from_slice(&[
                     (color[0] as usize * alpha / 255) as u8,
                     (color[1] as usize * alpha / 255) as u8,
                     (color[2] as usize * alpha / 255) as u8,
@@ -32,52 +34,60 @@ fn change(image: &mut [u8], width: usize, height: usize, seed: &mut u64, step: u
             }
         }
     }
+    Ok(())
 }
 
-fn packed(before: &[u8], after: &[u8], width: usize, height: usize) -> Pixels {
+fn packed(before: &[u8], after: &[u8], width: usize, height: usize) -> TestResult<Pixels> {
     // Simulate readback rows with ordinary alignment padding. The packed region itself is tight.
     let stride = (width * 4).div_ceil(256) * 256;
     let mut padded = vec![0u8; stride * height];
     for (src, dst) in after.chunks_exact(width * 4).zip(padded.chunks_exact_mut(stride)) {
-        dst[..width * 4].copy_from_slice(src);
+        dst.get_mut(..width * 4).ok_or("padded row too short")?.copy_from_slice(src);
     }
-    Small::of(before, width as u32, Some(Rows { data: &padded, stride })).unwrap().pack()
+    Ok(Small::of(before, width as u32, Some(Rows { data: &padded, stride }))
+        .ok_or("unable to pack history region")?
+        .pack())
 }
 
-fn restore(packed: &Pixels, current: &[u8], width: usize, height: usize) -> Vec<u8> {
-    let decoded = packed.region(width as u32, height as u32).unwrap();
+fn restore(packed: &Pixels, current: &[u8], width: usize, height: usize) -> TestResult<Vec<u8>> {
+    let decoded = packed.region(width as u32, height as u32).ok_or("unable to decode history region")?;
     let mut result = decoded.rows;
     for [x, y, w, h] in decoded.as_it_is {
         for yy in y as usize..(y + h) as usize {
             let start = (yy * width + x as usize) * 4;
             let end = start + w as usize * 4;
-            result[start..end].copy_from_slice(&current[start..end]);
+            let src = current.get(start..end).ok_or("history source row outside image")?;
+            result.get_mut(start..end).ok_or("history destination row outside image")?.copy_from_slice(src);
         }
     }
-    result
+    Ok(result)
 }
 
-fn check_snapshot(bytes: &[u8], expected: &[Vec<u8>], width: usize, height: usize, at: usize) -> usize {
-    let h: History = serde_json::from_slice(bytes).unwrap();
+fn check_snapshot(bytes: &[u8], expected: &[Vec<u8>], width: usize, height: usize, at: usize) -> TestResult<usize> {
+    let h: History = serde_json::from_slice(bytes)?;
     assert_eq!(h.undo.len(), at);
     assert_eq!(h.redo.len(), expected.len() - 1 - at);
-    let mut image = h.layers[0].1.unpack(width * height * 4).unwrap();
-    assert_eq!(image, expected[at], "snapshot current layer");
+    let (layer, pixels) = h.layers.first().ok_or("snapshot missing layer")?;
+    let mut image = pixels.unpack(width * height * 4).ok_or("unable to unpack snapshot layer")?;
+    let expected_at = expected.get(at).ok_or("expected current image missing")?;
+    assert_eq!(&image, expected_at, "snapshot current layer");
     for (i, step) in h.undo.iter().rev().enumerate() {
-        assert_eq!(step.pixels[0].layer, h.layers[0].0);
-        image = restore(&step.pixels[0].pixels, &image, width, height);
-        assert_eq!(image, expected[at - i - 1], "restored undo step {i}");
+        let region = step.pixels.first().ok_or("undo region missing")?;
+        assert_eq!(region.layer, *layer);
+        image = restore(&region.pixels, &image, width, height)?;
+        assert_eq!(&image, expected.get(at - i - 1).ok_or("expected undo image missing")?, "restored undo step {i}");
     }
-    image = expected[at].clone();
+    image = expected_at.clone();
     for (i, step) in h.redo.iter().rev().enumerate() {
-        image = restore(&step.pixels[0].pixels, &image, width, height);
-        assert_eq!(image, expected[at + i + 1], "restored redo step {i}");
+        let region = step.pixels.first().ok_or("redo region missing")?;
+        image = restore(&region.pixels, &image, width, height)?;
+        assert_eq!(&image, expected.get(at + i + 1).ok_or("expected redo image missing")?, "restored redo step {i}");
     }
-    h.undo.len() + h.redo.len()
+    Ok(h.undo.len() + h.redo.len())
 }
 
 #[test]
-fn history_snapshots_survive_parallel_serialization_and_redo() {
+fn history_snapshots_survive_parallel_serialization_and_redo() -> TestResult<()> {
     const EDITS: usize = 24;
     let mut verified = 0;
     let mut marks = 0;
@@ -119,9 +129,9 @@ fn history_snapshots_survive_parallel_serialization_and_redo() {
             };
             for i in 1..=EDITS {
                 let old = image.clone();
-                change(&mut image, w, h, &mut dice, i);
+                change(&mut image, w, h, &mut dice, i)?;
                 expected.push(image.clone());
-                history.undo.push(step(packed(&old, &image, w, h), i as u64));
+                history.undo.push(step(packed(&old, &image, w, h)?, i as u64));
                 history.steps_made += 1;
                 marks += 1;
                 if i % 6 == 0 {
@@ -132,25 +142,26 @@ fn history_snapshots_survive_parallel_serialization_and_redo() {
             drop(send);
             let saved = writer.join().unwrap();
             for (bytes, at) in saved {
-                verified += check_snapshot(&bytes, &expected[..=at], w, h, at);
+                verified += check_snapshot(&bytes, &expected[..=at], w, h, at)?;
                 snapshots += 1;
             }
             // Move eight steps from the undo side to the redo side like a normal edit history.
             let mut at = EDITS;
             for _ in 0..8 {
                 let undo = history.undo.pop().unwrap();
-                let before = restore(&undo.pixels[0].pixels, &image, w, h);
+                let before = restore(&undo.pixels[0].pixels, &image, w, h)?;
                 assert_eq!(before, expected[at - 1]);
-                history.redo.push(step(packed(&image, &before, w, h), undo.made));
+                history.redo.push(step(packed(&image, &before, w, h)?, undo.made));
                 image = before;
                 at -= 1;
             }
             history.layers = vec![(id, Pixels::pack(&image))];
             let bytes = serde_json::to_vec(&history).unwrap();
-            verified += check_snapshot(&bytes, &expected, w, h, at);
+            verified += check_snapshot(&bytes, &expected, w, h, at)?;
             snapshots += 1;
         }
     }
     eprintln!("{marks} edits, {snapshots} serialized snapshots, {verified} byte-exact undo/redo restores");
     assert_eq!((marks, snapshots, verified), (576, 120, 2016));
+    Ok(())
 }
