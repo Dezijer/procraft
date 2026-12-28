@@ -218,7 +218,10 @@ type Seen = [[f32; 4]; 4];
 // Fork-specific mirrored camera transform: LicenseRef-Dezijer-Fork-Only (LICENSE-FORK.md).
 // Compose the projection with reflection through x=mid, in model space (column-major).
 fn reflected_x([x, y, z, w]: Seen, mid: f32) -> Seen {
-    [x.map(|v| -v), y, z, std::array::from_fn(|i| (2.0 * mid).mul_add(x[i], w[i]))]
+    let [x0, x1, x2, x3] = x;
+    let [w0, w1, w2, w3] = w;
+    let shift = 2.0 * mid;
+    [x.map(|v| -v), y, z, [shift.mul_add(x0, w0), shift.mul_add(x1, w1), shift.mul_add(x2, w2), shift.mul_add(x3, w3)]]
 }
 /// Vertices as a camera sees them, and runs of indices, with that camera.
 type SeenVertices = (Seen, Vec<[f32; 4]>);
