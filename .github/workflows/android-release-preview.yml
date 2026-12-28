@@ -1,0 +1,60 @@
+name: Android ARM64 Release preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [fork/integration-mobile-art]
+    paths: [.github/workflows/android-release-preview.yml]
+permissions:
+  contents: read
+concurrency:
+  group: android-release-preview-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: '0'
+  RUST_VERSION: '1.99.0'
+  NDK_VERSION: '29.0.14206865'
+jobs:
+  android:
+    name: ARM64 Full and Pocket Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android-arm64-preview
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Android SDK and NDK
+        run: |
+          cargo install cargo-ndk --version 4.1.2 --locked
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37" "ndk;$NDK_VERSION" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >>"$GITHUB_ENV"
+      - name: Verify bundled preview archive
+        run: sha256sum assets/brushes/quick-look.zip
+      - name: Build Release APKs
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon :app:assembleFullRelease :app:assemblePocketRelease -Pprocraft.abis=arm64-v8a
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp app/build/outputs/apk/full/release/app-full-release.apk "$GITHUB_WORKSPACE/dist/ProCraft-Full-arm64-release-preview.apk"
+          cp app/build/outputs/apk/pocket/release/app-pocket-release.apk "$GITHUB_WORKSPACE/dist/ProCraft-Pocket-arm64-release-preview.apk"
+      - name: Verify APKs and checksums
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner"
+          for apk in dist/*.apk; do "$apksigner" verify --print-certs "$apk"; done
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProCraft-Android-ARM64-Release-preview
+          path: dist/
+          if-no-files-found: error
