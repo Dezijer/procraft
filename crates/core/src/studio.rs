@@ -522,12 +522,14 @@ impl CanvasSession {
         let (own, _, stock) = sources(brush, kind);
         *own = Some(source);
         *stock = None;
-        if let Some(full) = full {
-            match kind {
-                SourceKind::Shape => brush.shape_file = Some(ShapeFile { source: id, full }),
-                SourceKind::Grain => brush.grain_file = Some(GrainFile { source: id, width: 0, full: Some(full) }),
-                SourceKind::Metallic | SourceKind::Roughness => {}
+        // Even a replacement with no big raster supersedes the previous file's raster
+        // and grain width. Its small pixel ID can be identical to the old raster's downsample.
+        match kind {
+            SourceKind::Shape => brush.shape_file = full.map(|full| ShapeFile { source: id, full }),
+            SourceKind::Grain => {
+                brush.grain_file = full.map(|full| GrainFile { source: id, width: 0, full: Some(full) });
             }
+            SourceKind::Metallic | SourceKind::Roughness => {}
         }
         self.shared.desk_seen(st);
         true

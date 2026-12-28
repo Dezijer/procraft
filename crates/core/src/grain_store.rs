@@ -531,6 +531,84 @@ mod tests {
         assert!(b.shape_file_now().is_none() && b.grain_file_now().is_none());
     }
 
+    // Original downstream regression fixtures: LicenseRef-Dezijer-Fork-Only (see LICENSE-FORK.md).
+    // A replacement can have the same small mask ID while intentionally removing fine detail.
+    fn replacing_a_file_source_with_its_small_mask(
+        kind: crate::studio::SourceKind,
+        bytes: Vec<u8>,
+        name: &str,
+        folder_name: &str,
+    ) {
+        use crate::studio::SourceKind::{Grain, Shape};
+        let dir = folder(folder_name);
+        let path = dir.join("library.json");
+        let path_string = path.to_string_lossy().into_owned();
+        let s = CanvasSession::new(64, 64);
+        assert!(s.save_brush_library_file(path_string.clone()));
+        let set = s.import_brushes(bytes).unwrap();
+        let index = s.brush_library()[set as usize].brushes.iter().position(|b| b.name == name).unwrap() as u32;
+        assert!(s.select_brush(set, index));
+        s.studio_begin();
+        let original = s.studio_source_picture(kind);
+        assert_eq!(original.len(), 1024 * 1024);
+        let replacement = s.studio_source(kind);
+        assert_eq!(replacement.len(), TEXTURE_SIZE * TEXTURE_SIZE);
+        // A deliberate replacement by the smaller raster must not be treated as a no-op
+        // simply because its small Source ID matches the old high-resolution image.
+        assert!(s.set_studio_source(kind, replacement.clone()));
+        assert_eq!(s.studio_source_picture(kind).len(), replacement.len(), "old large picture still active");
+        assert!(s.studio_source_picture(kind) == replacement);
+        s.studio_end(true);
+        let b = studio_brush(&s);
+        match kind {
+            Shape => assert!(b.shape_file_now().is_none()),
+            Grain => assert!(b.grain_file_now().is_none()),
+            _ => panic!("not a shape or grain"),
+        }
+        // Export the brush using the real file writer: it must use the new smaller source.
+        let exported = brushfile::read(&s.brush_as_file(set, index).unwrap()).unwrap();
+        let texture = if kind == Shape { exported.shape } else { exported.grain };
+        let brushfile::Texture::Image { bytes, .. } = texture else { panic!("expected embedded image") };
+        let (w, h, _, _) = crate::brush_files::decode_picture(&bytes).unwrap();
+        assert_eq!((w, h), (TEXTURE_SIZE, TEXTURE_SIZE));
+        // Use another path in the same folder to force deserialization instead of the
+        // last-library in-memory fast path.
+        assert!(s.save_brush_library_file(path_string));
+        let copied = dir.join("reopened.json");
+        fs::copy(&path, &copied).unwrap();
+        let other = CanvasSession::new(64, 64);
+        assert!(other.load_brush_library_file(copied.to_string_lossy().into_owned()));
+        let st = other.shared.lock();
+        let back = st.library.iter().flat_map(|set| &set.brushes).find(|b| b.name == name).unwrap();
+        match kind {
+            Shape => assert!(back.shape_file_now().is_none()),
+            Grain => assert!(back.grain_file_now().is_none()),
+            _ => unreachable!(),
+        }
+        drop(st);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn replacing_a_large_shape_with_its_small_mask_discards_the_old_full_shape() {
+        replacing_a_file_source_with_its_small_mask(
+            crate::studio::SourceKind::Shape,
+            shaped_file(),
+            "Shaped",
+            "replace-shape",
+        );
+    }
+
+    #[test]
+    fn replacing_a_large_grain_with_its_small_mask_discards_the_old_full_grain_and_width() {
+        replacing_a_file_source_with_its_small_mask(
+            crate::studio::SourceKind::Grain,
+            brush_file(),
+            "Grainy",
+            "replace-grain",
+        );
+    }
+
     #[test]
     fn a_material_takes_a_big_picture_at_the_size_it_always_had() {
         use crate::studio::SourceKind::Metallic;
