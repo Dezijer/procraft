@@ -871,7 +871,7 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
             QuickRun.Reference -> { reference.changeOn(!reference.on); return }
             QuickRun.AnimationAssist -> { setAnimationAssist(animation == null || animation?.pages == true); return }
             QuickRun.PageAssist -> { setPageAssist(animation?.pages != true); return }
-            QuickRun.FullScreen -> barsHidden = !barsHidden
+            QuickRun.FullScreen -> toggleBars()
             QuickRun.BrushScaling -> changeBrushScaling(!brushOnScreen)
             QuickRun.Guide2d -> { toggleGuideKind(GuideType.GRID); return }
             QuickRun.GuideIsometric -> { toggleGuideKind(GuideType.ISOMETRIC); return }
@@ -1480,6 +1480,15 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
     private var lastLaid = 0L
     private var barsBack: Job? = null
 
+    // Only automatically hidden bars should return after the drawing delay.
+    private var autoHidBars = false
+
+    fun toggleBars() {
+        barsBack?.cancel()
+        autoHidBars = false
+        barsHidden = !barsHidden
+    }
+
     /**
      * After each touch: Auto-hide Interface (while a stroke is laid the cluster and the side bar
      * step aside if they cover any of the canvas, and come back once none has been laid for its
@@ -1494,14 +1503,20 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
         if (painting) lastLaid = now
         val wait = delays.autoHide.toDouble()
         val cover = painting && !barsHidden && s.info().let { i -> barsCover(canvasEdges(s.viewMatrix(), i.width.toInt(), i.height.toInt()), barEdges) }
-        when (autoBarsStep(true, painting, !barsHidden, barsHidden, cover, (now - lastLaid) / 1e9, wait)) {
-            BarsStep.HIDE -> barsHidden = true
-            BarsStep.SHOW -> barsHidden = false
+        when (autoBarsStep(true, painting, !barsHidden, autoHidBars, cover, (now - lastLaid) / 1e9, wait)) {
+            BarsStep.HIDE -> {
+                barsHidden = true
+                autoHidBars = true
+            }
+            BarsStep.SHOW -> {
+                barsHidden = false
+                autoHidBars = false
+            }
             BarsStep.STAY -> Unit
         }
         // let go: looked at again once the delay has gone
         barsBack?.cancel()
-        if (barsHidden && !painting) {
+        if (autoHidBars && !painting) {
             barsBack = viewModelScope.launch {
                 delay((wait * 1000).toLong().coerceAtLeast(0L) + 1L)
                 followTouch()
@@ -2548,6 +2563,7 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
         animationSettingsOpen = false
         frameOptionsOpen = false
         barsHidden = false
+        autoHidBars = false
         reference.close()
         readMoreReferences(null)
         timeLapse.close()

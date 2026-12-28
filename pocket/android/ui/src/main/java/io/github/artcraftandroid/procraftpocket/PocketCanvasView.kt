@@ -51,6 +51,9 @@ class PocketCanvasView(context: Context, private val session: CanvasSession) : S
     /** Three fingers swiped down: the Copy & Paste panel opens. */
     var onCopyPaste: () -> Unit = {}
 
+    /** Four fingers tapped the canvas: toggle the manual full-screen view. */
+    var onToggleBars: () -> Unit = {}
+
     /** Paint, Smudge or Erase touched a text layer (which takes none until rasterized). */
     var onTextLayer: () -> Unit = {}
 
@@ -276,6 +279,7 @@ class PocketCanvasView(context: Context, private val session: CanvasSession) : S
                 }
                 TouchCommand.Redo -> onStep(session.redo(), tr("Redo"))
                 TouchCommand.CopyPaste -> onCopyPaste()
+                TouchCommand.ToggleBars -> onToggleBars()
                 TouchCommand.TextLayer -> onTextLayer()
                 // a stroke or tap on a text layer lifted (asked as it lifts, the touch's text not yet edited here)
                 is TouchCommand.TextTouched -> onTextLayer()

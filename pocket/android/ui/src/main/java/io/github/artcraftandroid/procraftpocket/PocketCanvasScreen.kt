@@ -93,6 +93,7 @@ fun PocketCanvas(vm: PocketViewModel) {
                         v.onChanged = { vm.changed(lapse = !v.touching) }
                         v.onShown = { vm.timeLapse.recordFirst() }
                         v.onCopyPaste = { vm.copyPasteOpen = true }
+                        v.onToggleBars = { vm.toggleBars() }
                         v.onTextLayer = { vm.askRasterize() }
                         v.onPick = { x, y -> vm.pickAt(x, y) }
                         v.onPickEnd = { taken -> if (taken) vm.finishPick() else vm.cancelPick() }
