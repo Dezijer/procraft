@@ -1,8 +1,6 @@
-> **Independent downstream fork — licensing notice.** The upstream ProCraft material remains MIT OR Apache-2.0; see [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE), [NOTICE](NOTICE), and [ATTRIBUTION.md](ATTRIBUTION.md). Copyrightable fork-specific contributions marked as such are reserved under [LICENSE-FORK.md](LICENSE-FORK.md). Access to a public GitHub repository does not grant permission to transplant those protected contributions into upstream or other projects beyond the rights expressly granted by the rights holder, applicable law, and GitHub's Terms of Service. Independently implementing the same functionality is not restricted. This fork is not endorsed by the upstream project. See [AI-DISCLOSURE.md](AI-DISCLOSURE.md) for the disclosure requirements for external contributions and separately authorized downstream redistribution.
-
 ## Found a bug?
 
-[Report a problem in this fork](https://github.com/Dezijer/procraft/issues/new?template=report-a-bug.yml). You don't need to know how to code or write a formal report. Tell us what went wrong, what you were doing, and what you expected if you can. Screenshots and screen recordings are especially helpful. Reports in your own language are welcome.
+[Report a problem](https://github.com/Dezijer/procraft/issues/new?template=report-a-bug.yml). You don't need to know how to code or write a formal report. Tell us what went wrong, what you were doing, and what you expected if you can. Screenshots and screen recordings are especially helpful. Reports in your own language are welcome.
 
 <p align="center">
   <img src="assets/app-icon/procraft-1024.png" alt="ProCraft's app icon: a paintbrush in a warm-to-cool blend, in a black outline, on a black tile" width="128">
@@ -16,13 +14,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bearcraft-studios/procraft/releases"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/bearcraft-studios/procraft"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60"></a>
-  <a href="https://discord.gg/AbYsjXU8rj"><img src="docs/images/discord-badge.svg" alt="Join us on Discord" height="60"></a>
+  <a href="https://github.com/Dezijer/procraft/releases"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Dezijer/procraft"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60"></a>
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/AbYsjXU8rj"><img alt="Discord: join the community" src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=flat&logo=discord&logoColor=white"></a>
   <img alt="Rust engine" src="https://img.shields.io/badge/engine-Rust-lightblue?style=flat&logo=rust&logoColor=white">
   <img alt="GPU renderer: wgpu" src="https://img.shields.io/badge/renderer-wgpu-lightblue?style=flat">
   <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/UI-Kotlin%20%C2%B7%20Jetpack%20Compose-blue?style=flat">
@@ -34,7 +30,7 @@
 </p>
 
 <p align="center">
-  <sub>From <a href="https://github.com/bearcraft-studios/procraft/releases">Releases</a>: Android tablets take the <code>arm64.apk</code> (the <code>legacy-armeabi-v7a.apk</code> is only for older 32-bit tablets, the <code>x86_64.apk</code> for Chromebooks with an Intel or AMD chip), or Obtainium, for updates; Windows the <code>windows-x64</code> <code>.msi</code> installer or portable <code>.zip</code> (the <code>windows-arm64</code> ones are only for ARM laptops, such as Snapdragon ones: any other PC says "This app can't run on your PC"); Linux the <code>.AppImage</code>, the <code>.deb</code> or the <code>.tar.gz</code> (videos and PDFs there use the system's <code>ffmpeg</code> and <code>poppler-utils</code>), or on NixOS <a href="#installing-on-nixos">its own package</a>; iPads the <code>ipados-unsigned.ipa</code>, with a sideloading tool (<a href="#installing-on-an-ipad">how</a>).</sub>
+  <sub>When packages are available in <a href="https://github.com/Dezijer/procraft/releases">Releases</a>: Android tablets take the <code>arm64.apk</code> (the <code>legacy-armeabi-v7a.apk</code> is only for older 32-bit tablets, the <code>x86_64.apk</code> for Chromebooks with an Intel or AMD chip), or Obtainium, for updates; Windows the <code>windows-x64</code> <code>.msi</code> installer or portable <code>.zip</code> (the <code>windows-arm64</code> ones are only for ARM laptops, such as Snapdragon ones: any other PC says "This app can't run on your PC"); Linux the <code>.AppImage</code>, the <code>.deb</code> or the <code>.tar.gz</code> (videos and PDFs there use the system's <code>ffmpeg</code> and <code>poppler-utils</code>), or on NixOS <a href="#installing-on-nixos">its own package</a>; iPads the <code>ipados-unsigned.ipa</code>, with a sideloading tool (<a href="#installing-on-an-ipad">how</a>).</sub>
 </p>
 
 <p align="center">
@@ -163,7 +159,7 @@ ProCraft is in beta, on Android tablets, on the desktop (Windows and Linux) and 
 
 ## Installing on an iPad
 
-Apps don't install on an iPad straight from the web, so the iPad app (`procraft-<version>-ipados-unsigned.ipa` from [Releases](https://github.com/bearcraft-studios/procraft/releases)) goes on with a sideloading tool, which signs it with your own Apple ID:
+When an iPad package (`procraft-<version>-ipados-unsigned.ipa`) is available in [Releases](https://github.com/Dezijer/procraft/releases), install it with a sideloading tool that signs it with your own Apple ID:
 
 * **AltStore** (with a Windows PC or a Mac): install AltServer on the computer and, through it, AltStore on the iPad, then in AltStore's My Apps tap **+** and pick the .ipa.
 * **SideStore** (no computer once it is set up): install it as its own guide says, then in its My Apps tap **+** and pick the .ipa.
@@ -177,8 +173,8 @@ The first time, iPadOS asks you to trust your Apple ID (Settings › General ›
 
 The AppImage and the `.deb` look for their libraries where NixOS doesn't keep them, so this repository is also a flake, for x86_64 and aarch64, which packages the latest release with all it needs (flakes turned on: `experimental-features = nix-command flakes`):
 
-* **Run it**: `nix run github:bearcraft-studios/procraft`
-* **Add it to your configuration**: `procraft.url = "github:bearcraft-studios/procraft";` among your flake's inputs, then `nixpkgs.overlays = [ procraft.overlays.default ];` and `environment.systemPackages = [ pkgs.procraft ];`
+* **Run it**: `nix run github:Dezijer/procraft`
+* **Add it to your configuration**: `procraft.url = "github:Dezijer/procraft";` among your flake's inputs, then `nixpkgs.overlays = [ procraft.overlays.default ];` and `environment.systemPackages = [ pkgs.procraft ];`
 * Or run the AppImage with nixpkgs' `appimage-run`: `appimage-run procraft-<version>-linux-x86_64.AppImage`
 
 <br>
@@ -255,7 +251,7 @@ Version 1 plugins use `kit::message!` and declare interface 24 or later when pas
 
 ## License
 
-Upstream ProCraft material: [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE), at your option. Copyrightable original downstream changes specifically designated as fork-specific are governed by [LICENSE-FORK.md](LICENSE-FORK.md); the upstream and third-party licenses remain unchanged.
+Licensing: [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE) for the material covered by those licenses. Separately designated contributions are governed by [LICENSE-FORK.md](LICENSE-FORK.md). See [AI-DISCLOSURE.md](AI-DISCLOSURE.md) for external contribution requirements. Existing attribution and third-party licenses remain in force.
 
 - **Third-party material:** the Inter font, Lucide icons and the light panoramas the app bundles,
   and the libraries it's built with, are listed in [NOTICE](NOTICE).
