@@ -1068,9 +1068,11 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         pad?.setShown(front)
         if (front) {
             failureWatch.resume()
+            if (animation != null) refreshFrameThumbnails()
         } else {
             failureWatch.pause()
             stopPlaying()
+            dropFrameThumbnails()
         }
         logActivity(front)
     }
@@ -4518,6 +4520,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun closeArtwork(then: (() -> Unit)? = null) {
         if (leaving) return
+        stopPlaying()
         endFilling()
         endLayerOpacity()
         endTransform(true)
@@ -4595,6 +4598,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
      * more video (only once saved: the storage full, they stay pictures).
      */
     private fun leave(s: CanvasSession, dir: File?, saved: Boolean, then: (() -> Unit)?) {
+        stopPlaying()
+        dropFrameThumbnails()
         strokeSound.follow(null, false)
         s.detachProjection()
         // the gallery zooms out of the artwork's cell, the canvas fading away over it; the cell as
@@ -11019,6 +11024,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         val settings = s.animationSettings()
         animation = settings
         if (settings == null) {
+            stopPlaying()
+            dropFrameThumbnails()
             animationFrames = emptyList()
             frameSlots = emptyList()
             playedSlots = emptyList()
@@ -11027,14 +11034,26 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             frameOptionsOpen = false
             return
         }
-        animationFrames = s.animationFrames()
-        frameSlots = s.animationSequence().map { it.toInt() }
-        playedSlots = s.animationPlayedPlaces().map { it.toInt() }
+        val ids = s.animationFrames()
+        val slots = s.animationSequence().map { it.toInt() }
+        val played = s.animationPlayedPlaces().map { it.toInt() }
+        if (ids != animationFrames || slots != frameSlots || played != playedSlots) stopPlaying()
+        animationFrames = ids
+        frameSlots = slots
+        playedSlots = played
+        frameThumbnails.keys.retainAll(animationFrames.toSet())
         currentFrame = s.currentFrame()?.toInt()
         refreshFrameThumbnails()
     }
 
     private var frameThumbJob: Job? = null
+
+    /** Drop only regenerable timeline pictures, never the artwork's frames. */
+    private fun dropFrameThumbnails() {
+        frameThumbJob?.cancel()
+        frameThumbJob = null
+        frameThumbnails.clear()
+    }
 
     /**
      * Reads every frame's picture for the timeline again. One the core has none of yet (the artwork
@@ -11043,6 +11062,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
      * timeline stayed blank until the layers next changed (#445).
      */
     private fun refreshFrameThumbnails() {
+        if (!inFront) return
         val s = session ?: return
         val ids = animationFrames
         frameThumbJob?.cancel()
@@ -11053,17 +11073,24 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             while (asking.isNotEmpty() && session === s) {
                 val later = mutableListOf<ULong>()
                 for (id in asking) {
-                    val picture = withContext(Dispatchers.Default) {
-                        when (val p = runCatching { s.framePicture(id, FRAME_THUMB_SIDE.toUInt()) }.getOrNull()) {
-                            is io.github.artcraftandroid.procraft.core.FramePicture.Shown -> {
-                                val t = p.picture
-                                val bitmap = io.github.artcraftandroid.procraft.ui.CanvasSpace.tag(Bitmap.createBitmap(t.width.toInt(), t.height.toInt(), Bitmap.Config.ARGB_8888))
-                                bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(t.rgba))
-                                bitmap.asImageBitmap()
+                    val picture = try {
+                        withContext(Dispatchers.Default) {
+                            when (val p = runCatching { s.framePicture(id, FRAME_THUMB_SIDE.toUInt()) }.getOrNull()) {
+                                is io.github.artcraftandroid.procraft.core.FramePicture.Shown -> {
+                                    val t = p.picture
+                                    val bitmap = io.github.artcraftandroid.procraft.ui.CanvasSpace.tag(Bitmap.createBitmap(t.width.toInt(), t.height.toInt(), Bitmap.Config.ARGB_8888))
+                                    bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(t.rgba))
+                                    bitmap.asImageBitmap()
+                                }
+                                else -> p
                             }
-                            else -> p
                         }
+                    } catch (memory: OutOfMemoryError) {
+                        // Thumbnails are optional; another artwork edit or returning to this screen retries.
+                        frameThumbnails.clear()
+                        return@launch
                     }
+                    if (!inFront || session !== s || id !in animationFrames) return@launch
                     when (picture) {
                         is androidx.compose.ui.graphics.ImageBitmap -> frameThumbnails[id] = picture
                         io.github.artcraftandroid.procraft.core.FramePicture.Blank -> frameThumbnails.remove(id)
@@ -11195,6 +11222,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     fun togglePlaying() = if (playingFrame != null) stopPlaying() else play()
 
     private fun play() {
+        if (!inFront) return
         val s = session ?: return
         val a = animation ?: return
         // the timeline's places that play, in order, each frame as often as it is held (the shared
@@ -11211,7 +11239,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             var step = 1
             // each frame on the beat, however long the one before took to show (#445)
             var due = android.os.SystemClock.uptimeMillis().toDouble()
-            while (true) {
+            while (inFront && session === s) {
                 val frame = places[order[at]]
                 playingFrame = frame
                 playingSlot = order[at]

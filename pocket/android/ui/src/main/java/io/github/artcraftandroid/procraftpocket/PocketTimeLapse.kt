@@ -195,13 +195,15 @@ class PocketTimeLapse(private val scope: CoroutineScope) {
         }
         val s = session ?: return
         job = scope.launch {
-            do {
+            while (recording && session === s && core === t) {
                 stale = false
                 withContext(Dispatchers.Default) {
                     runCatching { s.recordTimeLapse(t) }.onFailure { Log.e(TAG, "a time-lapse frame", it) }
                 }
+                if (session !== s || core !== t) return@launch
                 t.takeProblem()?.let(told)
-            } while (stale)
+                if (!stale) break
+            }
         }
     }
 
@@ -217,7 +219,9 @@ class PocketTimeLapse(private val scope: CoroutineScope) {
         firstJob?.cancel()
         firstJob = scope.launch {
             repeat(FIRST_FRAME_TRIES) {
+                if (!recording || session !== s || core !== t || t.count().toInt() != 0) return@launch
                 val kept = withContext(Dispatchers.Default) { runCatching { s.recordTimeLapse(t) }.getOrDefault(false) }
+                if (!recording || session !== s || core !== t) return@launch
                 if (kept || t.count().toInt() > 0) return@launch
                 delay(FIRST_FRAME_WAIT_MS)
             }

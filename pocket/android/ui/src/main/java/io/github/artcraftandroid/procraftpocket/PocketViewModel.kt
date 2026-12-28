@@ -1006,31 +1006,46 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
         val a = s.animationSettings()
         animation = a
         if (a == null) {
+            dropFrameThumbnails()
             if (animationFrameIds.isNotEmpty() || playingPlace != null) {
                 stopPlaying()
                 animationFrameIds = emptyList()
                 animationPlaces = emptyList()
                 currentFrame = null
-                frameThumbs.clear()
             }
             animationSettingsOpen = false
             frameOptionsOpen = false
             return
         }
         val ids = s.animationFrames()
+        val places = s.animationSequence().map { it.toInt() }
+        if (ids != animationFrameIds || places != animationPlaces) stopPlaying()
         animationFrameIds = ids
-        animationPlaces = s.animationSequence().map { it.toInt() }
+        animationPlaces = places
         currentFrame = s.currentFrame()?.toInt()
+        frameThumbs.keys.retainAll(ids.toSet())
         // the pictures read again a moment after the last change, off the main thread
         thumbJob?.cancel()
+        if (!inFront) return
         thumbJob = viewModelScope.launch {
             delay(THUMBS_AFTER_MS)
             for (id in ids) {
-                val t = withContext(Dispatchers.Default) { runCatching { s.frameThumbnail(id, FRAME_THUMB_SIDE) }.getOrNull()?.toImageBitmap() }
-                if (session !== s) return@launch
+                val t = try {
+                    withContext(Dispatchers.Default) { runCatching { s.frameThumbnail(id, FRAME_THUMB_SIDE) }.getOrNull()?.toImageBitmap() }
+                } catch (memory: OutOfMemoryError) {
+                    frameThumbs.clear()
+                    return@launch
+                }
+                if (!inFront || session !== s || id !in animationFrameIds) return@launch
                 if (t != null) frameThumbs[id] = t
             }
         }
+    }
+
+    private fun dropFrameThumbnails() {
+        thumbJob?.cancel()
+        thumbJob = null
+        frameThumbs.clear()
     }
 
     /** A place on the strip tapped: its frame becomes the current one; the current one's options open (Animation Assist). */
@@ -1135,6 +1150,7 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Plays the frames in order, each on the beat at the frames per second set, as the playback says. */
     private fun play() {
+        if (!inFront) return
         val s = session ?: return
         val a = animation ?: return
         val places = s.animationSequence().map { it.toInt() }
@@ -1148,7 +1164,7 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
             var at = 0
             var step = 1
             var due = SystemClock.uptimeMillis().toDouble()
-            while (true) {
+            while (inFront && session === s) {
                 val place = order[at]
                 playingPlace = place
                 val frame = places[place]
@@ -2409,12 +2425,17 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
         followStrokeSound()
         // what safe mode reads on the next start: plugins running while the app is in front
         plugins.plugins.setForeground(front)
+        if (!front) {
+            stopPlaying()
+            dropFrameThumbnails()
+        }
         // what changed in a plugin's folder meanwhile (another app may write there) comes in
         if (front && screen is PocketScreen.Gallery) galleryShown()
         val s = session ?: return
         // Returning from Advanced settings should affect the already-open artwork too.
         if (front) s.setKeepOffCanvasPaint(prefs.keepOffCanvas)
         s.setShown(front)
+        if (front) readAnimation(s)
         // (the system may end the app while it is away: its brushes and their sliders are kept too)
         if (!front) keepBrushes.changed(s)
         val dir = (screen as? PocketScreen.Canvas)?.dir ?: return
@@ -2555,11 +2576,10 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
         settling?.cancel()
         guide = null
         stopPlaying()
-        thumbJob?.cancel()
+        dropFrameThumbnails()
         animation = null
         animationFrameIds = emptyList()
         animationPlaces = emptyList()
-        frameThumbs.clear()
         animationSettingsOpen = false
         frameOptionsOpen = false
         barsHidden = false
