@@ -548,7 +548,10 @@ fun actionGroups(
             ActionRow.Slider(tr("Motion Filtering Expression"), vm.motionExpression) { vm.changeInput(expression = it) },
         ),
         listOf(ActionRow.Switch(tr("Tip Attachment"), vm.tipAttached) { vm.changeInput(tip = it) }),
-        listOf(ActionRow.Switch(tr("3D painting with a finger"), vm.modelFingerPaint) { vm.changeModelFingerPaint(it) }),
+        listOf(
+            ActionRow.Switch(tr("Move the canvas with one finger"), vm.oneFingerPan, vm::changeOneFingerPan),
+            ActionRow.Switch(tr("3D painting with a finger"), vm.modelFingerPaint) { vm.changeModelFingerPaint(it) },
+        ),
         listOf(ActionRow.Plain(tr("Delays & Timers")) { vm.delaysOpen = true }),
         // an app carrying the full interface too: the switch to it, the artwork open taken along
         switchInterface?.let { to ->

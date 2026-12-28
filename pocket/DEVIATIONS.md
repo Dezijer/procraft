@@ -38,6 +38,9 @@ differs on purpose, in plain words.
   and then an open stack; only with nothing open does it leave the app.
 - **No face painting preset.** The new-canvas list has the standard presets and the screen's
   size; there is no face painting, so there is no preset for it.
+- **One-finger navigation with a pen.** Actions › Prefs › Move the canvas with one finger lets
+  a finger drag the 2D canvas without painting. The pen still paints, and two fingers still zoom
+  and turn the canvas. Off by default; the 3D painting switch is separate.
 - **No cloud storage row.** Prefs has no row for keeping brushes in a cloud; Pocket keeps them on
   the phone.
 - **Help lists only what Pocket has.** Restore brush libraries, Community, Handbook, Advanced

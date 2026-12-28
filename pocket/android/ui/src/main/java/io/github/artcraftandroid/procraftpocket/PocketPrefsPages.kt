@@ -93,13 +93,19 @@ fun delayText(row: DelayRow, value: Float): String =
     if (row.seconds) String.format(Locale.ROOT, "%.2fs", value) else String.format(Locale.ROOT, "%.1f%%", value * 100f)
 
 /**
- * The phone's touches: a finger paints, two and three fingers tap to undo and redo, a held finger
- * picks a colour, three fingers swiped down open Copy & Paste, after [d]'s delays; a stroke held
- * still snaps to a shape while [shapeHold] is on; a finger paints on a 3D model while [modelFinger] is.
+ * A finger paints or, with [oneFingerPan], drags the 2D canvas. Two and three fingers tap to undo
+ * and redo, a held finger picks a colour, and three fingers swiped down open Copy & Paste after
+ * [d]'s delays. A stroke held still snaps to a shape while [shapeHold] is on. On a 3D model,
+ * a finger paints while [modelFinger] is on.
  */
-fun pocketTouchSettings(d: PocketDelays, shapeHold: Boolean = true, modelFinger: Boolean = false): TouchSettings = TouchSettings(
-    fingerPaint = true,
-    oneFingerPan = false,
+fun pocketTouchSettings(
+    d: PocketDelays,
+    shapeHold: Boolean = true,
+    modelFinger: Boolean = false,
+    oneFingerPan: Boolean = false,
+): TouchSettings = TouchSettings(
+    fingerPaint = !oneFingerPan,
+    oneFingerPan = oneFingerPan,
     undoTaps = true,
     rotate = true,
     modelFingerPaint = modelFinger,

@@ -84,6 +84,21 @@ class InterfaceSwitchTest {
     }
 
     @Test
+    fun pocket_remembers_one_finger_navigation_independently_of_3d_painting() {
+        val initial = io.github.artcraftandroid.procraftpocket.PocketPrefs(context)
+        assertFalse(initial.oneFingerPan)
+        initial.oneFingerPan = true
+        val reopened = io.github.artcraftandroid.procraftpocket.PocketPrefs(context)
+        assertTrue(reopened.oneFingerPan)
+        assertFalse(reopened.modelFingerPaint)
+        reopened.modelFingerPaint = true
+        reopened.oneFingerPan = false
+        val restored = io.github.artcraftandroid.procraftpocket.PocketPrefs(context)
+        assertFalse(restored.oneFingerPan)
+        assertTrue(restored.modelFingerPaint)
+    }
+
+    @Test
     fun the_light_interface_is_one_setting_for_both_interfaces() {
         // the full interface's own preferences file and name for it
         val full = context.getSharedPreferences("interface", android.content.Context.MODE_PRIVATE)

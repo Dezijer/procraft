@@ -788,7 +788,16 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
     /** Layer opacity's button: the Layers sheet opens on this layer's opacity. */
     var opacityAsked by mutableStateOf<ULong?>(null)
 
-    /** QuickShape on a stroke held still (QuickMenu's "QuickShape" turns it off and on); on at first. */
+    /** Prefs' one-finger drag moves the 2D canvas; a pen still paints. */
+    var oneFingerPan by mutableStateOf(prefs.oneFingerPan)
+        private set
+
+    fun changeOneFingerPan(on: Boolean) {
+        oneFingerPan = on
+        prefs.oneFingerPan = on
+        session?.let { applyTouches(it) }
+    }
+
     /** Prefs' "3D painting with a finger": a finger paints on a 3D model, as a pen does. */
     var modelFingerPaint by mutableStateOf(prefs.modelFingerPaint)
         private set
@@ -799,6 +808,7 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
         session?.let { applyTouches(it) }
     }
 
+    /** QuickShape on a stroke held still (QuickMenu's "QuickShape" turns it off and on); on at first. */
     var quickShapeHold by mutableStateOf(prefs.quickShapeHold)
         private set
 
@@ -1420,7 +1430,7 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun applyTouches(s: CanvasSession) {
-        s.setTouchSettings(pocketTouchSettings(delays, quickShapeHold, modelFingerPaint))
+        s.setTouchSettings(pocketTouchSettings(delays, quickShapeHold, modelFinger = modelFingerPaint, oneFingerPan = oneFingerPan))
         s.setSelectionVisibility(delays.maskVisibility)
     }
 
@@ -2312,6 +2322,7 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             released = CompletableDeferred()
+            made.first.setKeepOffCanvasPaint(prefs.keepOffCanvas)
             made.first.setLightInterface(lightInterface)
             applyInput(made.first)
             applyTouches(made.first)
@@ -2386,6 +2397,8 @@ class PocketViewModel(app: Application) : AndroidViewModel(app) {
         // what changed in a plugin's folder meanwhile (another app may write there) comes in
         if (front && screen is PocketScreen.Gallery) galleryShown()
         val s = session ?: return
+        // Returning from Advanced settings should affect the already-open artwork too.
+        if (front) s.setKeepOffCanvasPaint(prefs.keepOffCanvas)
         s.setShown(front)
         // (the system may end the app while it is away: its brushes and their sliders are kept too)
         if (!front) keepBrushes.changed(s)

@@ -286,6 +286,9 @@ class PocketPrefs(context: Context) {
         get() = shared.getBoolean(LIGHT_INTERFACE, prefs.getBoolean(LIGHT_INTERFACE, false))
         set(on) = shared.edit().putBoolean(LIGHT_INTERFACE, on).apply()
 
+    /** The switch in the host's Advanced settings. Unset keeps the existing destructive transform. */
+    val keepOffCanvas: Boolean get() = shared.getBoolean("keep_off_canvas", false)
+
     var pressureSlider: Boolean
         get() = prefs.getBoolean(PRESSURE_SLIDER, true)
         set(on) = prefs.edit().putBoolean(PRESSURE_SLIDER, on).apply()
@@ -366,6 +369,11 @@ class PocketPrefs(context: Context) {
         get() = prefs.getBoolean(QUICK_MENU, false)
         set(on) = prefs.edit().putBoolean(QUICK_MENU, on).apply()
 
+    /** An unmodified finger drag moves the 2D canvas instead of painting. */
+    var oneFingerPan: Boolean
+        get() = prefs.getBoolean(ONE_FINGER_PAN, false)
+        set(on) = prefs.edit().putBoolean(ONE_FINGER_PAN, on).apply()
+
     /** A finger paints on a 3D model (Prefs' "3D painting with a finger"), off at first as on the tablet. */
     var modelFingerPaint: Boolean
         get() = prefs.getBoolean(MODEL_FINGER_PAINT, false)
@@ -392,6 +400,7 @@ class PocketPrefs(context: Context) {
         const val QUICK_MENUS = "quick_menus"
         const val QUICK_MENU_ACTIVE = "quick_menu_active"
         const val QUICK_SHAPE_HOLD = "quickshape_hold"
+        const val ONE_FINGER_PAN = "one_finger_pan"
         const val MODEL_FINGER_PAINT = "model_finger_paint"
         const val PROJECT_CANVAS = "project_canvas"
         const val BRUSH_CURSOR = "brush_cursor"

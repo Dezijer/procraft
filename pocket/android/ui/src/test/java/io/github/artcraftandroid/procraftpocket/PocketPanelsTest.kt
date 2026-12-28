@@ -73,6 +73,17 @@ class PocketPanelsTest {
     }
 
     @Test
+    fun movingWithOneFingerChangesOnlyTheCanvasFingerTool() {
+        for (model in listOf(false, true)) {
+            val draw = pocketTouchSettings(PocketDelays(), modelFinger = model)
+            val pan = pocketTouchSettings(PocketDelays(), modelFinger = model, oneFingerPan = true)
+            assertTrue(draw.fingerPaint && !draw.oneFingerPan)
+            assertEquals(draw.copy(fingerPaint = false, oneFingerPan = true), pan)
+            assertEquals(model, pan.modelFingerPaint)
+        }
+    }
+
+    @Test
     fun harmonySetsItsColoursRoundTheWheel() {
         assertEquals(listOf("Complementary", "Split Complementary", "Analogous", "Triadic", "Tetradic"), HarmonyMode.entries.map { it.label })
         val near = { want: List<Float>, got: List<Float> -> want.zip(got).forEach { (w, g) -> assertEquals(w, g, 1e-4f) }; assertEquals(want.size, got.size) }
