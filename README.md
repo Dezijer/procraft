@@ -2,7 +2,7 @@
   <img src="assets/app-icon/procraft-1024.png" alt="ProCraft's app icon: a paintbrush in a warm-to-cool blend, in a black outline, on a black tile" width="128">
 </p>
 
-<h1 align="center">ProCraft</h1>
+<h1 align="center">Pigmelith</h1>
 
 <p align="center">
   <b>Digital painting for Android tablets and phones, powered by a Rust engine and wgpu renderer.</b><br>
@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Dezijer/procraft/releases"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Dezijer/procraft"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60"></a>
+  <a href="https://github.com/Dezijer/pigmelith/releases"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Dezijer/pigmelith"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60"></a>
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@
 
 ## Download
 
-Android Release previews are available on the [Releases page](https://github.com/Dezijer/procraft/releases). Choose the newest preview and expand its assets:
+Android Release previews are available on the [Releases page](https://github.com/Dezijer/pigmelith/releases). Choose the newest preview and expand its assets:
 
 | Edition | Recommended for |
 | --- | --- |
@@ -44,15 +44,15 @@ Both APKs target ARM64 Android devices. SHA-256 checksums are included with each
 - **Filters:** corrected adjustment-layer mask blending, identity Curves and zero-ink Halftone; bundled Infinite Plugins 1.0.27.
 - **Animation and 3D:** model-local X-axis paint/eraser symmetry, retained frame selection and onion-skin colors, corrected playback direction and OBJ mesh-group export. Android playback and preview caches are cleared appropriately when leaving an artwork.
 
-[Full release notes and downloads](https://github.com/Dezijer/procraft/releases) include the complete changes and the remaining preview limitations.
+[Full release notes and downloads](https://github.com/Dezijer/pigmelith/releases) include the complete changes and the remaining preview limitations.
 
 ### Rendering regression comparisons
 
 <table>
   <tr>
-    <td width="33%"><img src="https://raw.githubusercontent.com/Dezijer/procraft/1fc74c5b51f4fb151b58950977b9719b916268bb/docs/release-images/2026.12.29/halftone-zero-ink.png" alt="Halftone zero-ink comparison"><br><sub>Halftone: no stray ink on pure white.</sub></td>
-    <td width="33%"><img src="https://raw.githubusercontent.com/Dezijer/procraft/1fc74c5b51f4fb151b58950977b9719b916268bb/docs/release-images/2026.12.29/curves-identity.png" alt="Identity Curves comparison"><br><sub>Curves: identity leaves pixels unchanged.</sub></td>
-    <td width="33%"><img src="https://raw.githubusercontent.com/Dezijer/procraft/fcf8c4a56e8bdbfc1e55b012f5ce12651ad5ef75/docs/release-images/2026.12.29/multiply-mask.png" alt="Multiply adjustment mask comparison"><br><sub>Multiply: masks preserve unfiltered pixels.</sub></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/Dezijer/pigmelith/1fc74c5b51f4fb151b58950977b9719b916268bb/docs/release-images/2026.12.29/halftone-zero-ink.png" alt="Halftone zero-ink comparison"><br><sub>Halftone: no stray ink on pure white.</sub></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/Dezijer/pigmelith/1fc74c5b51f4fb151b58950977b9719b916268bb/docs/release-images/2026.12.29/curves-identity.png" alt="Identity Curves comparison"><br><sub>Curves: identity leaves pixels unchanged.</sub></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/Dezijer/pigmelith/fcf8c4a56e8bdbfc1e55b012f5ce12651ad5ef75/docs/release-images/2026.12.29/multiply-mask.png" alt="Multiply adjustment mask comparison"><br><sub>Multiply: masks preserve unfiltered pixels.</sub></td>
   </tr>
 </table>
 
@@ -60,7 +60,7 @@ These are actual GPU readbacks from synthetic regression canvases. The preview h
 
 ## Found a bug?
 
-[Report a problem](https://github.com/Dezijer/procraft/issues/new?template=report-a-bug.yml) or [suggest a feature](https://github.com/Dezijer/procraft/issues). Tell us what happened, what you were doing, and what you expected, if you can. Screenshots and screen recordings help; please hide any private information. No technical knowledge is needed. Reports in your own language are welcome. If possible, include your device, stylus and app version.
+[Report a problem](https://github.com/Dezijer/pigmelith/issues/new/choose) or [suggest a feature](https://github.com/Dezijer/pigmelith/issues). Tell us what happened, what you were doing, and what you expected, if you can. Screenshots and screen recordings help; please hide any private information. No technical knowledge is needed. Reports in your own language are welcome. If possible, include your device, stylus and app version.
 
 <p align="center">
   <img src="assets/app-icon/procraft-pocket-256.png" alt="ProCraft Pocket's app icon: the same paintbrush in a black outline on a dark cream tile" width="56" align="absmiddle">&nbsp;&nbsp;
@@ -188,7 +188,7 @@ The shared engine and interfaces support Android, desktop and iPad development. 
 
 ## Installing on an iPad
 
-When an iPad package (`procraft-<version>-ipados-unsigned.ipa`) is available in [Releases](https://github.com/Dezijer/procraft/releases), install it with a sideloading tool that signs it with your own Apple ID:
+When an iPad package (`procraft-<version>-ipados-unsigned.ipa`) is available in [Releases](https://github.com/Dezijer/pigmelith/releases), install it with a sideloading tool that signs it with your own Apple ID:
 
 * **AltStore** (with a Windows PC or a Mac): install AltServer on the computer and, through it, AltStore on the iPad, then in AltStore's My Apps tap **+** and pick the .ipa.
 * **SideStore** (no computer once it is set up): install it as its own guide says, then in its My Apps tap **+** and pick the .ipa.
@@ -202,8 +202,8 @@ The first time, iPadOS asks you to trust your Apple ID (Settings › General ›
 
 Nix installation uses the project's Linux release archives once those packages and their checksums have been published. Enable `experimental-features = nix-command flakes`.
 
-* **Run it**: `nix run github:Dezijer/procraft`
-* **Add it to your configuration**: `procraft.url = "github:Dezijer/procraft";` among your flake's inputs, then `nixpkgs.overlays = [ procraft.overlays.default ];` and `environment.systemPackages = [ pkgs.procraft ];`
+* **Run it**: `nix run github:Dezijer/pigmelith`
+* **Add it to your configuration**: `procraft.url = "github:Dezijer/pigmelith";` among your flake's inputs, then `nixpkgs.overlays = [ procraft.overlays.default ];` and `environment.systemPackages = [ pkgs.procraft ];`
 * Or run the AppImage with nixpkgs' `appimage-run`: `appimage-run procraft-<version>-linux-x86_64.AppImage`
 
 <br>
